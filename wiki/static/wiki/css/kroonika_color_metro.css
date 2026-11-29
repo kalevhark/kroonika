@@ -84,27 +84,27 @@ color:white;
 }
 .hover-isik:hover {
   color:#00aba9;
-  background-color:white;
+  /* background-color:white; */
 }
 .hover-organisatsioon:hover {
   color:#2d89ef;
-  background-color:white;
+  /* background-color:white; */
 }
 .hover-objekt:hover {
   color:#2b5797;
-  background-color:white;
+  /* background-color:white; */
 }
 .hover-pilt:hover {
   color:#008CBA;
-  background-color:white;
+  /* background-color:white; */
 }
 .hover-kaardiobjekt:hover {
   color: #FF00FF;
-  background-color: white;
+  /* background-color: white; */
 }
 .hover-viide:hover {
   /*color:#A9A9A9;*/
-  /*background-color:white;*/
+  /* background-color:white; */
   color:#00985F;
   margin-bottom: 0;
   border-bottom: 1px dotted #000;

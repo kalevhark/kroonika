@@ -61,7 +61,7 @@ urlpatterns = [
     path('kaart/<int:aasta>/', views.kaart, name='kaart'),
     path('sitemap.xml', sitemap, {'sitemaps': sitemaps}, name='django.contrib.sitemaps.views.sitemap'),
     # path('valga442/', specials.special_valga442, name='special_valga442'),
-    # path('j6ul2025/', specials.special_j6ul2025, name='special_j6ul2025'),
+    path('j6ul2026/', specials.special_j6ul2026, name='special_j6ul2026'),
     # path('vgvk/', include('vgvk.urls')),
     path('raise_500_error/', views.raise_500_error, name='raise_500_error'), # http500 veateate testimiseks
     # path("__debug__/", include("debug_toolbar.urls")), # https://django-debug-toolbar.readthedocs.io

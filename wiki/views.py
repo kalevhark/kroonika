@@ -718,7 +718,7 @@ def _get_algus(request):
         {
             'kalender': kalender,
             'andmed': andmed,
-            'j6ul2025': settings.J6UL2025
+            'j6ul': settings.J6UL
         },
         request,
     )

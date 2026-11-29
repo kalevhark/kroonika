@@ -1,0 +1,24 @@
+{% load static %}
+<a
+    href="{% url 'special_j6ul2026' %}"
+    title="Vaata pühadetervitust"
+>
+  {% with caption="2027. aastal tähistab tütarlaste gümnaasiumi hoone 120. sünnipäeva (VaM F 39:42; Valga Muuseum)" %}
+    <section style='border-radius: 1rem;'>
+      <img
+            style="width: 100%; margin-top: 1em; border-radius: 0.5rem;"
+            src="{% static 'wiki/img/special/VaMF39_42_1_pisipilt_j6ul2026_icon.png' %}"
+            alt={{ caption }}
+      />
+      <div
+          class="holidays-title-small"
+      >
+        {% now "Y" as current_year %}
+        <strong>{% if current_year == '2026' %}Ilusat jõuluaega!{% else %}Head uut aastat!{% endif %}</strong>
+      </div>
+    </section>
+    <div class="w3-tiny">
+      {{ caption }}
+    </div>
+  {% endwith %}
+</a>

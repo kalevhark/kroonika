@@ -234,6 +234,54 @@ def special_j6ul2025(request):
     )
 
 #
+# Jõulutervituse lehekülg 2026
+#
+def special_j6ul2026(request):
+    now = datetime.now(TZ_ESTONIA)
+    tervitaja = request.META['QUERY_STRING']
+    # Kui tervituses on mitu osa
+    tykid = tervitaja.split('&')
+    exclude = ["fbclid=", "brid="]
+    filtered_tykid = [
+        item 
+        for item 
+        in tykid 
+        if not any(
+            bad_word 
+            in item 
+            for bad_word 
+            in exclude
+        )
+    ]
+
+    # Filtreerime välja FB lisad
+    tervitaja = '&'.join([tykk.replace('+', ' ') for tykk in filtered_tykid])
+    # eemaldame urlist tyhiku asendaja
+    tervitaja = urllib.parse.unquote(tervitaja)
+    if tervitaja:
+        if tervitaja == 'XKH':
+            tervitaja = 'Kalev Härk'
+        elif tervitaja == 'S9a': # Sulevi 9a rahvas
+            tervitaja = 'Sulevi 9a rahvas'
+        tervitaja = ' soovib ' + tervitaja[:20]
+    else:
+        tervitaja = ''
+    if now.year == 2026:
+        pyhadesoov = 'Ilusat jõuluaega' + tervitaja + '!'
+    else:
+        pyhadesoov = 'Head uut aastat' + tervitaja + '!'
+    return render(
+        request,
+        'wiki/special/wiki_special_j6ul2026.html',
+        {
+            # 'tervitaja': tervitaja,
+            'pyhadesoov': pyhadesoov,
+            'j6ul': True,
+            'searchsmallwidgethidden': True,  # ei näita mobiiliotsinguvidinat
+        }
+    )
+
+#
 # Linna sünnipäevatervituse lehekülg 436
 #
 def special_valga436(request):
