@@ -64,7 +64,7 @@ class IsikFilter(filters.FilterSet):
     erilised = django_filters.CharFilter(method='filter_erilised')
 
     def get_erilised(
-        self, 
+        # self, 
     )-> set:
         """
         Tagastab loendi isikute id-dest, 
@@ -112,7 +112,7 @@ class IsikFilter(filters.FilterSet):
             redis_client.set(
                 'wiki_isikud_erilised',
                 json.dumps(isikud_erilised),
-                # ex=5 * 60
+                ex=(24 * 60 * 60)
             )
 
         return isikud_erilised
@@ -239,7 +239,7 @@ class ObjektFilter(filters.FilterSet):
             redis_client.set(
                 'wiki_objektid_erilised',
                 json.dumps(objektid_erilised),
-                # ex=5 * 60
+                ex=(24 * 60 * 60)
             )
 
         return objektid_erilised
@@ -347,7 +347,7 @@ class OrganisatsioonFilter(filters.FilterSet):
             redis_client.set(
                 'wiki_organisatsioonid_erilised',
                 json.dumps(organisatsioonid_erilised),
-                # ex=5 * 60
+                ex=(24 * 60 * 60)
             )
         return organisatsioonid_erilised
 
@@ -445,7 +445,7 @@ class ArtikkelFilter(filters.FilterSet):
             redis_client.set(
                 'wiki_artiklid_erilised',
                 json.dumps(artiklid_erilised),
-                # ex=5 * 60
+                ex=(24 * 60 * 60)
             )
 
         return artiklid_erilised
