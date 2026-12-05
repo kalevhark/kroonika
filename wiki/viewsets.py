@@ -78,7 +78,7 @@ class IsikFilter(filters.FilterSet):
         """
         
         TOP_N = 100  # mitu isikut tagastada
-        queryset = Isik.objects.daatumitega(self.request)
+        queryset = Isik.objects.daatumitega()
 
         # Enim seotud isikud (artiklid + organisatsioonid)
         isikud_top_seotud = queryset.annotate(
@@ -217,7 +217,7 @@ class ObjektFilter(filters.FilterSet):
         """
         
         TOP_N = 50  # mitu objekti tagastada
-        queryset = Objekt.objects.daatumitega(self.request)
+        queryset = Objekt.objects.daatumitega()
         
         # Enim seotud objektid (artiklid + isikud)
         objektid_top_seotud = queryset.annotate(
@@ -325,7 +325,7 @@ class OrganisatsioonFilter(filters.FilterSet):
         """
         
         TOP_N = 50  # mitu organisatsiooni tagastada
-        queryset = Organisatsioon.objects.daatumitega(self.request)
+        queryset = Organisatsioon.objects.daatumitega()
         
         # Enim seotud organisatsioonid (artiklid + isikud)
         organisatsioonid_top_seotud = queryset.annotate(
@@ -430,7 +430,7 @@ class ArtikkelFilter(filters.FilterSet):
         :return: loend artiklite id-dest, mis on seotud isikute ja organisatsioonidega
         """
         
-        queryset = Artikkel.objects.daatumitega(self.request)
+        queryset = Artikkel.objects.daatumitega()
 
         artiklid_top_seotud = queryset.filter(
             Q(isikud__id__in=IsikFilter.get_erilised(self)) |
