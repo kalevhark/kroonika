@@ -134,6 +134,7 @@ class IsikSerializer(ObjectSerializer):
         view_name='wiki:wiki_isik_detail',
         lookup_fields=(('pk', 'pk'), ('slug', 'slug'))
     )
+    nimi = serializers.SerializerMethodField()
     # dob = serializers.SerializerMethodField()
     # yob = serializers.SerializerMethodField()
     # vanus = serializers.SerializerMethodField()
@@ -145,6 +146,9 @@ class IsikSerializer(ObjectSerializer):
 
     # def get_link(self, obj):
     #     return obj.get_absolute_url()
+
+    def get_nimi(self, obj):
+        return obj.nimi()
 
     # def get_profiilipilt(self, obj):
     #     profiilipilt = obj.profiilipilt()

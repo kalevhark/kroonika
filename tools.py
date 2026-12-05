@@ -2142,7 +2142,7 @@ def get_erilised_from_api() -> dict:
     Fetches special objects from the API.
     nt https://valgalinn.ee/api/organisatsioon/?erilised=2023-06-11
     """
-    base_url = "http://localhost:9000/api"  # Replace with the actual API endpoint
+    base_url = "https://valgalinn.ee/api"  # Replace with the actual API endpoint
     y = datetime.now().year
     erilised_data = {}
     for m in range(1, 2):
