@@ -1,3 +1,6 @@
+from datetime import datetime
+from django.utils.timezone import now
+
 from rest_framework import serializers
 from rest_framework.relations import HyperlinkedIdentityField, PrimaryKeyRelatedField
 from rest_framework.reverse import reverse
@@ -72,30 +75,181 @@ class PiltListingField(serializers.RelatedField):
         return {'pk': value.pk, 'link': value.pilt.url}
 
 
-class ArtikkelSerializer(serializers.HyperlinkedModelSerializer):
+class ObjectSerializer(serializers.HyperlinkedModelSerializer):
     id = serializers.ReadOnlyField()
     link = serializers.SerializerMethodField()
-    url = ParameterisedHyperlinkedIdentityField(
-        view_name='wiki:wiki_artikkel_detail',
-        lookup_fields=(('pk', 'pk'), ('slug', 'slug'))
-    )
+    # url = ParameterisedHyperlinkedIdentityField(
+    #     view_name='wiki:wiki_isik_detail',
+    #     lookup_fields=(('pk', 'pk'), ('slug', 'slug'))
+    # )
     dob = serializers.SerializerMethodField()
     yob = serializers.SerializerMethodField()
-    kirjeldus_lyhike = serializers.SerializerMethodField()
-
+    vanus = serializers.SerializerMethodField()
     pildid = PiltListingField(
         many=True,
         read_only=True,
     )
+    profiilipilt = serializers.SerializerMethodField()
 
     def get_link(self, obj):
         return obj.get_absolute_url()
+
+    def get_profiilipilt(self, obj):
+        profiilipilt = obj.profiilipilt()
+        if profiilipilt:
+            return {'pk': profiilipilt.pk, 'link': profiilipilt.pilt.url}
+        else:
+            return None
     
     def get_dob(self, obj):
         return obj.dob
-    
+
     def get_yob(self, obj):
         return obj.yob
+
+    def get_vanus(self, obj):
+        try:
+            query_date = self.context['request'].query_params.get('erilised').split('-')
+            on_date = datetime(
+                *map(int, query_date)  # This will convert each part of the query_date to an integer
+            )
+        except (KeyError, AttributeError, ValueError):
+            on_date = now()
+            
+        if obj.hist_date:
+            years = on_date.year - obj.dob.year
+            if (on_date.month, on_date.day) < (obj.dob.month, obj.dob.day):
+                years -= 1
+            return years
+        elif obj.hist_year:
+            return on_date.year - obj.yob
+        else:
+            return None
+
+
+class IsikSerializer(ObjectSerializer):
+    # id = serializers.ReadOnlyField()
+    # link = serializers.SerializerMethodField()
+    url = ParameterisedHyperlinkedIdentityField(
+        view_name='wiki:wiki_isik_detail',
+        lookup_fields=(('pk', 'pk'), ('slug', 'slug'))
+    )
+    # dob = serializers.SerializerMethodField()
+    # yob = serializers.SerializerMethodField()
+    # vanus = serializers.SerializerMethodField()
+    # pildid = PiltListingField(
+    #     many=True,
+    #     read_only=True,
+    # )
+    # profiilipilt = serializers.SerializerMethodField()
+
+    # def get_link(self, obj):
+    #     return obj.get_absolute_url()
+
+    # def get_profiilipilt(self, obj):
+    #     profiilipilt = obj.profiilipilt()
+    #     if profiilipilt:
+    #         return {'pk': profiilipilt.pk, 'link': profiilipilt.pilt.url}
+    #     else:
+    #         return None
+    
+    # def get_dob(self, obj):
+    #     return obj.dob
+
+    # def get_yob(self, obj):
+    #     return obj.yob
+
+    # def get_vanus(self, obj):
+    #     try:
+    #         query_date = self.context['request'].query_params.get('erilised').split('-')
+    #         print(f"query_date: {query_date}")
+    #         on_date = datetime(
+    #             int(query_date[0]), 
+    #             int(query_date[1]), 
+    #             int(query_date[2])
+    #         )
+    #     except (KeyError, AttributeError):
+    #         on_date = now()
+            
+    #     if obj.hist_date:
+    #         years = on_date.year - obj.dob.year
+    #         if (on_date.month, on_date.day) < (obj.dob.month, obj.dob.day):
+    #             years -= 1
+    #         return years
+    #     elif obj.hist_year:
+    #         return on_date.year - obj.yob
+    #     else:
+    #         return None
+    
+    class Meta:
+        model = Isik
+        fields = '__all__'
+
+
+class ObjektSerializer(ObjectSerializer):
+    # id = serializers.ReadOnlyField()
+    # link = serializers.SerializerMethodField()
+    url = ParameterisedHyperlinkedIdentityField(
+        view_name='wiki:wiki_objekt_detail',
+        lookup_fields=(('pk', 'pk'), ('slug', 'slug'))
+    )
+    # pildid = PiltListingField(
+    #     many=True,
+    #     read_only=True,
+    # )
+
+    # def get_link(self, obj):
+    #     return obj.get_absolute_url()
+
+    class Meta:
+        model = Objekt
+        fields = '__all__'
+
+
+class OrganisatsioonSerializer(ObjectSerializer):
+    # id = serializers.ReadOnlyField()
+    # link = serializers.SerializerMethodField()
+    url = ParameterisedHyperlinkedIdentityField(
+        view_name='wiki:wiki_organisatsioon_detail',
+        lookup_fields=(('pk', 'pk'), ('slug', 'slug'))
+    )
+    # pildid = PiltListingField(
+    #     many=True,
+    #     read_only=True,
+    # )
+
+    # def get_link(self, obj):
+    #     return obj.get_absolute_url()
+
+    class Meta:
+        model = Organisatsioon
+        fields = '__all__'
+
+
+class ArtikkelSerializer(ObjectSerializer):
+    # id = serializers.ReadOnlyField()
+    # link = serializers.SerializerMethodField()
+    url = ParameterisedHyperlinkedIdentityField(
+        view_name='wiki:wiki_artikkel_detail',
+        lookup_fields=(('pk', 'pk'), ('slug', 'slug'))
+    )
+    # dob = serializers.SerializerMethodField()
+    # yob = serializers.SerializerMethodField()
+    kirjeldus_lyhike = serializers.SerializerMethodField()
+
+    # pildid = PiltListingField(
+    #     many=True,
+    #     read_only=True,
+    # )
+
+    # def get_link(self, obj):
+    #     return obj.get_absolute_url()
+    
+    # def get_dob(self, obj):
+    #     return obj.dob
+    
+    # def get_yob(self, obj):
+    #     return obj.yob
     
     def get_kirjeldus_lyhike(self, obj):
         return obj.kirjeldus_lyhike
@@ -103,67 +257,11 @@ class ArtikkelSerializer(serializers.HyperlinkedModelSerializer):
     class Meta:
         model = Artikkel
         # fields = '__all__'
-        exclude = ('lehekylg', 'kroonika',) # TODO:Kuni Kroonika kõrvaldamiseni
-
-
-class IsikSerializer(serializers.HyperlinkedModelSerializer):
-    id = serializers.ReadOnlyField()
-    link = serializers.SerializerMethodField()
-    url = ParameterisedHyperlinkedIdentityField(
-        view_name='wiki:wiki_isik_detail',
-        lookup_fields=(('pk', 'pk'), ('slug', 'slug'))
-    )
-    pildid = PiltListingField(
-        many=True,
-        read_only=True,
-    )
-
-    def get_link(self, obj):
-        return obj.get_absolute_url()
-
-    class Meta:
-        model = Isik
-        fields = '__all__'
-
-
-class ObjektSerializer(serializers.HyperlinkedModelSerializer):
-    id = serializers.ReadOnlyField()
-    link = serializers.SerializerMethodField()
-    url = ParameterisedHyperlinkedIdentityField(
-        view_name='wiki:wiki_objekt_detail',
-        lookup_fields=(('pk', 'pk'), ('slug', 'slug'))
-    )
-    pildid = PiltListingField(
-        many=True,
-        read_only=True,
-    )
-
-    def get_link(self, obj):
-        return obj.get_absolute_url()
-
-    class Meta:
-        model = Objekt
-        fields = '__all__'
-
-
-class OrganisatsioonSerializer(serializers.HyperlinkedModelSerializer):
-    id = serializers.ReadOnlyField()
-    link = serializers.SerializerMethodField()
-    url = ParameterisedHyperlinkedIdentityField(
-        view_name='wiki:wiki_organisatsioon_detail',
-        lookup_fields=(('pk', 'pk'), ('slug', 'slug'))
-    )
-    pildid = PiltListingField(
-        many=True,
-        read_only=True,
-    )
-
-    def get_link(self, obj):
-        return obj.get_absolute_url()
-
-    class Meta:
-        model = Organisatsioon
-        fields = '__all__'
+        exclude = (
+            'lehekylg', # TODO:Kuni Kroonika kõrvaldamiseni
+            'kroonika', # TODO:Kuni Kroonika kõrvaldamiseni
+            'hist_searchdate',
+        )
 
 
 class AllikasSerializer(serializers.HyperlinkedModelSerializer):
@@ -176,6 +274,8 @@ class ViideSerializer(serializers.HyperlinkedModelSerializer):
     class Meta:
         model = Viide
         fields = '__all__'
+
+
 
 
 

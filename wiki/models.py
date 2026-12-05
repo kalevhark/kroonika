@@ -822,11 +822,20 @@ class BaasObjectMixinModel(BaasObjectDatesModel, BaasAddUpdateInfoModel):
         }
         return reverse(f'wiki:wiki_{model}_detail', kwargs=kwargs)
 
-    def vanus(self, d=datetime.now()):
+    def vanus(self, on_date=datetime.now()):
+        # if self.hist_date:
+        #     return d.year - self.dob.year
+        # elif self.hist_year:
+        #     return d.year - self.yob
+        # else:
+        #     return None
         if self.hist_date:
-            return d.year - self.dob.year
+            years = on_date.year - self.dob.year
+            if (on_date.month, on_date.day) < (self.dob.month, self.dob.day):
+                years -= 1
+            return years
         elif self.hist_year:
-            return d.year - self.yob
+            return on_date.year - self.yob
         else:
             return None
 

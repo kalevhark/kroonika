@@ -1,11 +1,18 @@
+from datetime import datetime
+import json
+import logging
+
 from django.conf import settings
 from django.contrib.auth.models import User
-from django.db.models import Q, F, Value, CharField, Func
+from django.db.models import Count, Q, F, Value, CharField, ExpressionWrapper, IntegerField
 from django.db.models.functions import Concat
 from django.utils.safestring import mark_safe
 
 import django_filters
 from django_filters import rest_framework as filters
+
+import redis
+
 from rest_framework import viewsets
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.decorators import action
@@ -37,6 +44,11 @@ from wiki.utils.monitoring import get_aws_log_data, get_aws_restarts_data
 
 TRANSLATION = settings.TRANSLATION
 
+if settings.REDIS_INUSE:
+    redis_client = redis.Redis(host=settings.REDIS_HOST, port=6379, db=0)
+
+logger = logging.getLogger(__name__)
+
 class UserViewSet(viewsets.ModelViewSet):
     queryset = User.objects.all()
     serializer_class = UserSerializer
@@ -44,54 +56,66 @@ class UserViewSet(viewsets.ModelViewSet):
     http_method_names = ['get', 'head']  # post, put, delete, patch pole lubatud
 
 
-class ArtikkelFilter(filters.FilterSet):
-    # Võimaldab API päringuid: https://valgalinn.ee/api/artikkel/?aasta=1913&kuu=10
-    aasta = django_filters.NumberFilter(field_name='hist_searchdate', lookup_expr='year')
-    kuu = django_filters.NumberFilter(field_name='hist_searchdate', lookup_expr='month')
-    p2ev = django_filters.NumberFilter(field_name='hist_searchdate', lookup_expr='day')
-    sisaldab = django_filters.CharFilter(method='filter_tags')
-
-    def filter_tags(self, queryset, field_name, value):
-        value = value.translate(str.maketrans(TRANSLATION))
-        tags = value.split(' ')
-        for tag in tags:
-            queryset = queryset.filter(aasta_ja_kirjeldus__iregex=rf'{tag}')
-        return queryset
-
-
-class ArtikkelViewSet(viewsets.ModelViewSet):
-    queryset = Artikkel.objects.all()
-    serializer_class = ArtikkelSerializer
-    http_method_names = ['get', 'head']  # post, put, delete, patch pole lubatud
-    # Järgnev vajalik, et saaks teha filtreeritud API päringuid
-    filter_backends = (filters.DjangoFilterBackend,)
-    filterset_class = ArtikkelFilter
-
-    def get_queryset(self):
-        queryset = Artikkel.objects.daatumitega(self.request). \
-            annotate(
-                aasta_ja_kirjeldus=Concat(
-                    F('yob'), Value(' '), F('kirjeldus'), output_field=CharField()
-                ),
-        )
-        return queryset
-
-    def get_view_name(self) -> str:
-        return "Lood"
-
-    def get_view_description(self, html=False) -> str:
-        text = "Valga linna kroonika"
-        if html:
-            return mark_safe(f"<p>{text}</p>")
-        else:
-            return text
-
-
 class IsikFilter(filters.FilterSet):
     perenimi = django_filters.CharFilter(field_name='perenimi', lookup_expr='icontains')
     eesnimi = django_filters.CharFilter(field_name='eesnimi', lookup_expr='icontains')
     nimi = django_filters.CharFilter(method='filter_nimi')
-    sisaldab = django_filters.CharFilter(method='filter_tags')
+    sisaldab = django_filters.CharFilter(method='filter_sisaldab')
+    erilised = django_filters.CharFilter(method='filter_erilised')
+
+    def get_erilised(
+        self, 
+    )-> set:
+        """
+        Tagastab loendi isikute id-dest, 
+        kes on seotud:
+        - suure hulga artiklitega, 
+        - mitmete organisatsioonidega,
+        - Valga linnavalitsusega (org="Valga linnavalitsus"),
+        - Valga linnaga (org="Valga linn").
+        :param queryset: Isikute queryset
+        :return: loend isikute id-dest, kes on seotud artiklite ja organisatsioonidega ning Valga linnavalitsuse ja Valga linnaga
+        """
+        
+        TOP_N = 100  # mitu isikut tagastada
+        queryset = Isik.objects.daatumitega(self.request)
+
+        # Enim seotud isikud (artiklid + organisatsioonid)
+        isikud_top_seotud = queryset.annotate(
+            artikkel_count=Count("artikkel", distinct=True), 
+            organisatsioon_count=Count("organisatsioonid", distinct=True)
+        )
+        isikud_top_seotud = isikud_top_seotud.annotate(
+            items_total=ExpressionWrapper(
+                F("artikkel_count") + 
+                F("organisatsioon_count"), 
+                output_field=IntegerField()
+            )
+        ).order_by("-items_total").values_list('id', flat=True)
+
+        # Valga linnavalitsusega seotud isikud
+        o = Organisatsioon.objects.filter(nimi="Valga linnavalitsus").first()
+        isikud_linnavalitsejad = queryset.filter(organisatsioonid=o).values_list('id', flat=True)
+
+        # Valga linnaga seotud isikud
+        o2 = Organisatsioon.objects.filter(nimi="Valga linn").first()
+        isikud_seotud_linnaga = queryset.filter(organisatsioonid=o2).values_list('id', flat=True)
+
+        # Ühendame kõik seotud isikud
+        isikud_erilised = list(
+            set(isikud_top_seotud[:TOP_N]) | 
+            set(isikud_linnavalitsejad) | 
+            set(isikud_seotud_linnaga)
+        )
+
+        if settings.REDIS_INUSE: # salvestame redisesse
+            redis_client.set(
+                'wiki_isikud_erilised',
+                json.dumps(isikud_erilised),
+                # ex=5 * 60
+            )
+
+        return isikud_erilised
 
     def filter_nimi(self, queryset, field_name, value):
         """
@@ -105,7 +129,7 @@ class IsikFilter(filters.FilterSet):
             Q(eesnimi__icontains=value) | Q(perenimi__icontains=value)
         )
 
-    def filter_tags(self, queryset, field_name, value):
+    def filter_sisaldab(self, queryset, field_name, value):
         value = value.translate(str.maketrans(TRANSLATION))
         tags = value.split(' ')
         for tag in tags:
@@ -114,6 +138,36 @@ class IsikFilter(filters.FilterSet):
                 Q(perenimi__iregex=rf'{tag}')
             )
         return queryset
+
+    def filter_erilised(self, queryset, field_name, value):
+        """
+        Otsib isikuid, kelle sünniaeg on antud kuupäevaga seotud
+        :param queryset:
+        :param field_name:
+        :param value: # Kuupäev stringina, nt "1913-12-31"
+        :return: queryset
+        """
+        tags = value.split('-')
+        try:
+            aasta = int(tags[0])
+            kuu = int(tags[1])
+            p2ev = int(tags [2])
+            _ = datetime(aasta, kuu, p2ev) # kontrollime, et kuupäev on korrektne
+        except (ValueError, IndexError):
+            return queryset.none()
+
+        if settings.REDIS_INUSE and redis_client.exists('wiki_isikud_erilised'):
+            featured_jsondumps = redis_client.get('wiki_isikud_erilised')
+            featured = json.loads(featured_jsondumps)
+        else:
+            featured = self.get_erilised()
+
+        return queryset.filter(
+            dob__day=p2ev,
+            dob__month=kuu
+        ).filter(
+            id__in=featured
+        ).order_by('hist_year')
 
 
 class IsikViewSet(viewsets.ModelViewSet):
@@ -147,9 +201,50 @@ class IsikViewSet(viewsets.ModelViewSet):
 
 class ObjektFilter(filters.FilterSet):
     nimi = django_filters.CharFilter(field_name='nimi', lookup_expr='icontains')
-    sisaldab = django_filters.CharFilter(method='filter_tags')
+    sisaldab = django_filters.CharFilter(method='filter_sisaldab')
+    erilised = django_filters.CharFilter(method='filter_erilised')
+    
+    def get_erilised(
+        self, 
+    )-> list:
+        """
+        Tagastab loendi objektide id-dest, 
+        kes on seotud:
+        - suure hulga artiklitega, 
+        - mitmete isikutega,
+        :param queryset: Objektide queryset
+        :return: loend objektide id-dest, kes on seotud artiklite ja isikutega
+        """
+        
+        TOP_N = 50  # mitu objekti tagastada
+        queryset = Objekt.objects.daatumitega(self.request)
+        
+        # Enim seotud objektid (artiklid + isikud)
+        objektid_top_seotud = queryset.annotate(
+            artikkel_count=Count("artikkel", distinct=True), 
+            isik_count=Count("isik", distinct=True)
+        )
+        objektid_top_seotud = objektid_top_seotud.annotate(
+            items_total=ExpressionWrapper(
+                F("artikkel_count") + 
+                F("isik_count"), 
+                output_field=IntegerField()
+            )
+        ).order_by("-items_total").values_list('id', flat=True)
 
-    def filter_tags(self, queryset, field_name, value):
+        # Ühendame kõik seotud objektid
+        objektid_erilised = list(set(objektid_top_seotud[:TOP_N]))
+
+        if settings.REDIS_INUSE: # salvestame redisesse
+            redis_client.set(
+                'wiki_objektid_erilised',
+                json.dumps(objektid_erilised),
+                # ex=5 * 60
+            )
+
+        return objektid_erilised
+
+    def filter_sisaldab(self, queryset, field_name, value):
         value = value.translate(str.maketrans(TRANSLATION))
         tags = value.split(' ')
         for tag in tags:
@@ -158,6 +253,37 @@ class ObjektFilter(filters.FilterSet):
                 Q(asukoht__iregex=rf'{tag}')
             )
         return queryset
+
+    def filter_erilised(self, queryset, field_name, value):
+        """
+        Otsib objekte, kelle sünniaeg on antud kuupäevaga seotud
+        :param queryset:
+        :param field_name:
+        :param value: # Kuupäev stringina, nt "1913-12-31"
+        :return: queryset
+        """
+        tags = value.split('-')
+        try:
+            aasta = int(tags[0])
+            kuu = int(tags[1])
+            p2ev = int(tags [2])
+            _ = datetime(aasta, kuu, p2ev) # kontrollime, et kuupäev on korrektne
+        except (ValueError, IndexError):
+            return queryset.none()
+
+        if settings.REDIS_INUSE and redis_client.exists('wiki_objektid_erilised'):
+            featured_jsondumps = redis_client.get('wiki_objektid_erilised')
+            featured = json.loads(featured_jsondumps)
+        else:
+            featured = self.get_erilised()
+
+        return queryset.filter(
+            dob__day=p2ev,
+            dob__month=kuu
+        ).filter(
+            id__in=featured
+        ).order_by('hist_year')
+    
 
 class ObjektViewSet(viewsets.ModelViewSet):
     queryset = Objekt.objects.all()
@@ -183,16 +309,86 @@ class ObjektViewSet(viewsets.ModelViewSet):
 
 class OrganisatsioonFilter(filters.FilterSet):
     nimi = django_filters.CharFilter(field_name='nimi', lookup_expr='icontains')
-    sisaldab = django_filters.CharFilter(method='filter_tags')
+    sisaldab = django_filters.CharFilter(method='filter_sisaldab')
+    erilised = django_filters.CharFilter(method='filter_erilised')
 
-    def filter_tags(self, queryset, field_name, value):
+    def get_erilised(
+        self, 
+    )-> list:
+        """
+        Tagastab loendi organisatsioonide id-dest, 
+        kes on seotud:
+        - suure hulga artiklitega, 
+        - mitmete isikutega,
+        :param queryset: Organisatsioonide queryset
+        :return: loend organisatsioonide id-dest, kes on seotud artiklite ja isikutega
+        """
+        
+        TOP_N = 50  # mitu organisatsiooni tagastada
+        queryset = Organisatsioon.objects.daatumitega(self.request)
+        
+        # Enim seotud organisatsioonid (artiklid + isikud)
+        organisatsioonid_top_seotud = queryset.annotate(
+            artikkel_count=Count("artikkel", distinct=True), 
+            isik_count=Count("isik", distinct=True)
+        )
+        organisatsioonid_top_seotud = organisatsioonid_top_seotud.annotate(
+            items_total=ExpressionWrapper(
+                F("artikkel_count") + 
+                F("isik_count"), 
+                output_field=IntegerField()
+            )
+        ).order_by("-items_total").values_list('id', flat=True)
+
+        # Ühendame kõik seotud organisatsioonid
+        organisatsioonid_erilised = list(set(organisatsioonid_top_seotud[:TOP_N]))
+
+        if settings.REDIS_INUSE: # salvestame redisesse
+            redis_client.set(
+                'wiki_organisatsioonid_erilised',
+                json.dumps(organisatsioonid_erilised),
+                # ex=5 * 60
+            )
+        return organisatsioonid_erilised
+
+    def filter_sisaldab(self, queryset, field_name, value):
         value = value.translate(str.maketrans(TRANSLATION))
         tags = value.split(' ')
         for tag in tags:
             queryset = queryset.filter(nimi__iregex=rf'{tag}')
         return queryset
 
+    def filter_erilised(self, queryset, field_name, value):
+        """
+        Otsib organisatsioone, kelle sünniaeg on antud kuupäevaga seotud
+        :param queryset:
+        :param field_name:
+        :param value: # Kuupäev stringina, nt "1913-12-31"
+        :return: queryset
+        """
+        tags = value.split('-')
+        try:
+            aasta = int(tags[0])
+            kuu = int(tags[1])
+            p2ev = int(tags [2])
+            _ = datetime(aasta, kuu, p2ev) # kontrollime, et kuupäev on korrektne
+        except (ValueError, IndexError):
+            return queryset.none()
 
+        if settings.REDIS_INUSE and redis_client.exists('wiki_organisatsioonid_erilised'):
+            featured_jsondumps = redis_client.get('wiki_organisatsioonid_erilised')
+            featured = json.loads(featured_jsondumps)
+        else:
+            featured = self.get_erilised()
+
+        return queryset.filter(
+            dob__day=p2ev,
+            dob__month=kuu
+        ).filter(
+            id__in=featured
+        ).order_by('hist_year')
+
+    
 class OrganisatsioonViewSet(viewsets.ModelViewSet):
     queryset = Organisatsioon.objects.all()
     serializer_class = OrganisatsioonSerializer
@@ -215,6 +411,111 @@ class OrganisatsioonViewSet(viewsets.ModelViewSet):
             return text
 
 
+class ArtikkelFilter(filters.FilterSet):
+    # Võimaldab API päringuid: https://valgalinn.ee/api/artikkel/?aasta=1913&kuu=10
+    aasta = django_filters.NumberFilter(field_name='hist_searchdate', lookup_expr='year')
+    kuu = django_filters.NumberFilter(field_name='hist_searchdate', lookup_expr='month')
+    p2ev = django_filters.NumberFilter(field_name='hist_searchdate', lookup_expr='day')
+    sisaldab = django_filters.CharFilter(method='filter_sisaldab')
+    erilised = django_filters.CharFilter(method='filter_erilised')
+
+    def get_erilised(self)-> list:
+        """
+        Tagastab loendi artiklite id-dest, 
+        mis on seotud:
+        - erilist isikutega, 
+        - eriliste organisatsioonidega,
+        - eriliste objektidega
+        :param queryset: Artiklite queryset
+        :return: loend artiklite id-dest, mis on seotud isikute ja organisatsioonidega
+        """
+        
+        queryset = Artikkel.objects.daatumitega(self.request)
+
+        artiklid_top_seotud = queryset.filter(
+            Q(isikud__id__in=IsikFilter.get_erilised(self)) |
+            Q(organisatsioonid__id__in=OrganisatsioonFilter.get_erilised(self)) |
+            Q(objektid__id__in=ObjektFilter.get_erilised(self))
+        ).values_list('id', flat=True)
+
+        # Ühendame kõik seotud artiklid
+        artiklid_erilised = list(set(artiklid_top_seotud))
+
+        if settings.REDIS_INUSE: # salvestame redisesse
+            redis_client.set(
+                'wiki_artiklid_erilised',
+                json.dumps(artiklid_erilised),
+                # ex=5 * 60
+            )
+
+        return artiklid_erilised
+    
+    def filter_sisaldab(self, queryset, field_name, value):
+        value = value.translate(str.maketrans(TRANSLATION))
+        tags = value.split(' ')
+        for tag in tags:
+            queryset = queryset.filter(aasta_ja_kirjeldus__iregex=rf'{tag}')
+        return queryset
+
+    def filter_erilised(self, queryset, field_name, value):
+        """
+        Otsib lugusid, mille toimumine on antud kuupäevaga seotud
+        :param queryset:
+        :param field_name:
+        :param value: # Kuupäev stringina, nt "1913-12-31"
+        :return: queryset
+        """
+        
+        tags = value.split('-')
+        try:
+            aasta = int(tags[0])
+            kuu = int(tags[1])
+            p2ev = int(tags [2])
+            _ = datetime(aasta, kuu, p2ev) # kontrollime, et kuupäev on korrektne
+        except (ValueError, IndexError):
+            return queryset.none()
+
+        if settings.REDIS_INUSE and redis_client.exists('wiki_artiklid_erilised'):
+            featured_jsondumps = redis_client.get('wiki_artiklid_erilised')
+            featured = json.loads(featured_jsondumps)
+        else:
+            featured = self.get_erilised()
+
+        return queryset.filter(
+            id__in=featured,
+            dob__day=p2ev,
+            dob__month=kuu
+        ).order_by('hist_year')
+
+
+class ArtikkelViewSet(viewsets.ModelViewSet):
+    queryset = Artikkel.objects.all()
+    serializer_class = ArtikkelSerializer
+    http_method_names = ['get', 'head']  # post, put, delete, patch pole lubatud
+    # Järgnev vajalik, et saaks teha filtreeritud API päringuid
+    filter_backends = (filters.DjangoFilterBackend,)
+    filterset_class = ArtikkelFilter
+
+    def get_queryset(self):
+        queryset = Artikkel.objects.daatumitega(self.request). \
+            annotate(
+                aasta_ja_kirjeldus=Concat(
+                    F('yob'), Value(' '), F('kirjeldus'), output_field=CharField()
+                ),
+        )
+        return queryset
+
+    def get_view_name(self) -> str:
+        return "Lood"
+
+    def get_view_description(self, html=False) -> str:
+        text = "Valga linna kroonika"
+        if html:
+            return mark_safe(f"<p>{text}</p>")
+        else:
+            return text
+
+        
 class PiltViewSet(viewsets.ModelViewSet):
     queryset = Pilt.objects.all()
     serializer_class = PiltSerializer

@@ -86,3 +86,59 @@ class APITestWikiListingCase(TestCase):
 
     def tearDown(self) -> None:
         super().tearDown()
+
+
+class APITestWikiFeaturedListingCase(TestCase):
+    """
+    wiki API featured object listing Test Case
+    """
+    def setUp(self) -> None:
+        # Every test needs access to the request factory.
+        self.factory = RequestFactory()
+        # Create an instance of a GET request.
+        self.request = self.factory.get('/')
+        middleware = SessionMiddleware(lambda x: x)
+        middleware.process_request(self.request)
+        self.request.session.save()
+        # self.user = User.objects.get(id=1)
+        self.request.user = AnonymousUser()
+        self.max_month = 2
+
+    def test_erilised_listing_api(self):
+        """
+        Test API listing for Isik model with date filters
+        """
+        y = datetime.now().year
+        for model in [Artikkel, Isik, Organisatsioon, Objekt]:
+            model_name = model.__name__.lower()
+            for m in range(1, self.max_month + 1):
+                for d in range(1, 32):
+                    self.list_api_result = self.client.get(
+                        f'/api/{model_name}/?erilised={y}-{m}-{d}', 
+                        format='json'
+                    )
+                    self.assertEqual(
+                        self.list_api_result.status_code, 
+                        200, 
+                        msg=f"Failed for date: {y}-{m}-{d}"
+                    )
+
+    def test_erilised_listing_api_time(self):
+        """
+        Test API listing for Isik model with date filters
+        """
+        y = datetime.now().year
+        time_start = datetime.now()
+        for model in [Artikkel, Isik, Organisatsioon, Objekt]:
+            model_name = model.__name__.lower()
+            for m in range(1, 2):
+                for d in range(1, 2):
+                    self.list_api_result = self.client.get(
+                        f'/api/{model_name}/?erilised={y}-{m}-{d}', 
+                        format='json'
+                    )
+        time_stopp = datetime.now() - time_start
+        self.assertTrue(time_stopp.seconds < 1, f'Laadimisaeg: {time_stopp.seconds}.{time_stopp.microseconds}')
+        
+    def tearDown(self) -> None:
+        super().tearDown()

@@ -2137,6 +2137,31 @@ def pildiandmed(id: int) -> dict:
     }
     return data
 
+def get_erilised_from_api() -> dict:
+    """
+    Fetches special objects from the API.
+    nt https://valgalinn.ee/api/organisatsioon/?erilised=2023-06-11
+    """
+    base_url = "http://localhost:9000/api"  # Replace with the actual API endpoint
+    y = datetime.now().year
+    erilised_data = {}
+    for m in range(1, 2):
+        for d in range(1, 32):
+            erilised_data[f"{y}-{m:02d}-{d:02d}"] = []
+            for model in [Artikkel, Isik, Organisatsioon, Objekt]:
+                model_name = model.__name__.lower()
+                try:
+                    url = f"{base_url}/{model_name}/?erilised={y}-{m:02d}-{d:02d}"
+                    response = requests.get(url)
+                    response.raise_for_status()
+                    data = response.json()
+                    erilised_data[f"{y}-{m:02d}-{d:02d}"].append(data.get("count", 0))
+                except requests.RequestException as e:
+                    print(f"Error fetching data for {model_name} on {y}-{m:02d}-{d:02d}: {e}")
+                    erilised_data[f"{y}-{m:02d}-{d:02d}"].append(None)
+    print(erilised_data)
+
+    
 if __name__ == "__main__":
     # get_vg_vilistlased()
     # get_muis_vamf()
