@@ -419,7 +419,7 @@ def feedback(request):
             messages.add_message(request, messages.INFO, 'Tagasiside saadetud.')
             # Saadame meili adminile
 
-            subject = f'Message from valgalinn.ee {datetime.now().strftime("%d.%m.%Y %H:%M:%S")}'
+            subject = f'valgalinn.ee {datetime.now().strftime("%d.%m.%Y %H:%M:%S")}: uus tagasiside'
             message = str(vihje)
 
             # from django.core.mail import send_mail

@@ -2064,9 +2064,14 @@ model._meta.get_field('hist_endmonth').verbose_name = "Lõpukuu"
 @receiver(post_save, sender=User, dispatch_uid='register')
 def register(sender, instance, **kwargs):
     if kwargs.get('created', False):
-        subject = 'Uus kasutaja: %s' %(instance.username)
+        # subject = 'Uus kasutaja: %s' %(instance.username)
+        subject = f'valgalinn.ee {datetime.now().strftime("%d.%m.%Y %H:%M:%S")}: uus kasutaja {instance.username}'
         message = 'Uus kasutaja: %s' %(instance.username)
-        from_email, to = f'valgalinn.ee <{settings.DEFAULT_FROM_EMAIL}>', 'kalevhark@gmail.com'
+        # from_email, to = f'Valga linna kroonika <{settings.DEFAULT_FROM_EMAIL}>', 'kalevhark@gmail.com'
+        from_email, to = (
+            f'{settings.KROONIKA["TITLE"]} <{settings.DEFAULT_FROM_EMAIL}>',
+            f'{settings.KROONIKA["ADMINEMAIL"]}',
+        )
         merge_data = {
             'message': message
         }
