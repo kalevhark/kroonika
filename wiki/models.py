@@ -481,18 +481,21 @@ def make_thumbnail(dst_image_field, src_image_field, name_suffix, sep='_') -> No
         dst_fname = dst_path + sep + name_suffix + dst_ext
 
         # check extension
-        if dst_ext in ['.jpg', '.jpeg', '.jfif']:
-            filetype = 'JPEG'
-        elif dst_ext == '.gif':
-            filetype = 'GIF'
-        elif dst_ext == '.png':
-            filetype = 'PNG'
-        else:
-            raise RuntimeError('unrecognized file type of "%s"' % dst_ext)
+        # if dst_ext in ['.jpg', '.jpeg', '.jfif']:
+        #     filetype = 'JPEG'
+        # elif dst_ext == '.gif':
+        #     filetype = 'GIF'
+        # elif dst_ext == '.png':
+        #     filetype = 'PNG'
+        # else:
+        #     raise RuntimeError('unrecognized file type of "%s"' % dst_ext)
 
         # Save thumbnail to in-memory file as StringIO
         dst_bytes = BytesIO()
-        img.save(dst_bytes, filetype)
+        img.save(
+            dst_bytes, 
+            # filetype
+        )
         dst_bytes.seek(0)
 
         # set save=False, otherwise it will run in an infinite loop

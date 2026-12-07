@@ -17,7 +17,7 @@ from .models import (
     Allikas,
     Viide
 )
-
+from .models import remove_markdown_tags
 
 class ParameterisedHyperlinkedIdentityField(HyperlinkedIdentityField):
     """
@@ -78,18 +78,12 @@ class PiltListingField(serializers.RelatedField):
 class ObjectSerializer(serializers.HyperlinkedModelSerializer):
     id = serializers.ReadOnlyField()
     link = serializers.SerializerMethodField()
-    # url = ParameterisedHyperlinkedIdentityField(
-    #     view_name='wiki:wiki_isik_detail',
-    #     lookup_fields=(('pk', 'pk'), ('slug', 'slug'))
-    # )
     dob = serializers.SerializerMethodField()
     yob = serializers.SerializerMethodField()
     vanus = serializers.SerializerMethodField()
-    pildid = PiltListingField(
-        many=True,
-        read_only=True,
-    )
     profiilipilt = serializers.SerializerMethodField()
+    kirjeldus_puhastatud = serializers.SerializerMethodField()
+    pildid = PiltListingField(many=True, read_only=True)
 
     def get_link(self, obj):
         return obj.get_absolute_url()
@@ -100,7 +94,10 @@ class ObjectSerializer(serializers.HyperlinkedModelSerializer):
             return {'pk': profiilipilt.pk, 'link': profiilipilt.pilt.url}
         else:
             return None
-    
+
+    def get_kirjeldus_puhastatud(self, obj):
+        return remove_markdown_tags(obj)
+
     def get_dob(self, obj):
         return obj.dob
 
