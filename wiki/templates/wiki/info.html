@@ -444,6 +444,20 @@
 
       xAxis: [{
         gridLineWidth: 1,
+        plotLines: [{
+          value: "2026-12-12T16:11:16+02:00",
+          label: {
+            text: "joon",
+            style: {
+              color: 'gray',
+              fontSize: "10px"
+            }
+          },
+          color: 'gray',
+          dashStyle: 'Dot',
+          width: 2,
+          zIndex: 3
+        }],
       }],
 
       yAxis: [{
@@ -490,8 +504,7 @@
           yAxis: 1,
           name: 'requests bots'
         }
-
-      ]
+      ],
     };
 
     chartOptionsContainerAWSMonitor.chart.events = {
