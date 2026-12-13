@@ -78,4 +78,5 @@ def get_aws_restarts_data(
     r = redis.Redis(host='localhost', port=6379, decode_responses=True)
     report = 'restarts_from_journal'
     data = json.loads(r.get(report))
-    return data.sort(reverse=True)
+    data.sort(reverse=True)
+    return data
