@@ -515,7 +515,8 @@
           series = chart.series,
           xAxis = chart.xAxis,
           yAxis = chart.yAxis;
-        getProcessedData(chartOptionsContainerAWSMonitor, chart);
+        getProcessedData(chartOptionsContainerAWSMonitor);
+        // console.log(xAxis);
       },
 
       // The render event fires both on the first chart render and on redraws
@@ -524,19 +525,16 @@
           series = chart.series,
           xAxis = chart.xAxis,
           yAxis = chart.yAxis;
-        getProcessedData(chartOptionsContainerAWSMonitor, chart);
-        console.log(xAxis);
+        getProcessedData(chartOptionsContainerAWSMonitor);
+        // console.log(xAxis);
       }
     }
 
     chart_container_aws_monitor = Highcharts.chart('container_aws_monitor', chartOptionsContainerAWSMonitor)
 
-    async function getProcessedData(chartOptionsContainerAWSMonitor, chart) {
+    async function getProcessedData(chartOptionsContainerAWSMonitor) {
       const v = await getRestartsData().catch((e) => console.log(e));
-      // console.log(chart.axes[0].min);
       v.forEach(async (timestring) => {
-        // console.log(Date.parse(timestring));
-        // console.log(Date.parse(timestring.substring(0,19)));
         var plotline = {
           value: timestring.substring(0,19), // v.pop().substring(0,19), // "2026-12-11T19:11:16",
           label: {
@@ -554,8 +552,6 @@
         chartOptionsContainerAWSMonitor.xAxis.plotLines.push(plotline);
       });
     }
-
-    // getProcessedData(chartOptionsContainerAWSMonitor, chart_container_aws_monitor);
 
     {% endif %}
 
