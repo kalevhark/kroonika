@@ -42,7 +42,10 @@ def test_status_200():
     if response.status_code != 200:
         subject = f'Status = {response.status_code} from valgalinn.ee {datetime.now().strftime("%d.%m.%Y %H:%M:%S")}'
         message = f'Status = {response.status_code}'
-        from_email, to = f'valgalinn.ee <{settings.DEFAULT_FROM_EMAIL}>', 'kalevhark@gmail.com'
+        from_email, to = (
+            f'{settings.KROONIKA["TITLE"]} <{settings.DEFAULT_FROM_EMAIL}>',
+            f'{settings.KROONIKA["ADMINEMAIL"]}',
+        )
         send_mail(
             subject,
             message,

@@ -2070,7 +2070,6 @@ def register(sender, instance, **kwargs):
         # subject = 'Uus kasutaja: %s' %(instance.username)
         subject = f'valgalinn.ee {datetime.now().strftime("%d.%m.%Y %H:%M:%S")}: uus kasutaja {instance.username}'
         message = 'Uus kasutaja: %s' %(instance.username)
-        # from_email, to = f'Valga linna kroonika <{settings.DEFAULT_FROM_EMAIL}>', 'kalevhark@gmail.com'
         from_email, to = (
             f'{settings.KROONIKA["TITLE"]} <{settings.DEFAULT_FROM_EMAIL}>',
             f'{settings.KROONIKA["ADMINEMAIL"]}',

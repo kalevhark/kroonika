@@ -415,6 +415,21 @@
     });
 
     {% if user.is_authenticated %}
+    async function getRestartsData() {
+      const url = "https://valgalinn.ee/api/kroonika/restarts/";
+      try {
+        const response = await fetch(url);
+        if (!response.ok) {
+          throw new Error(`Response status: ${response.status}`);
+        }
+
+        const result = await response.json();
+        return result;
+      } catch (error) {
+        console.error(error.message);
+      }
+    }
+
     const chartOptionsContainerAWSMonitor = {
       chart: {
         type: 'spline'
@@ -442,23 +457,10 @@
           headerFormat: '{point.key:%d.%m %H:%M}<br>',
       },
 
-      xAxis: [{
+      xAxis: {
         gridLineWidth: 1,
-        plotLines: [{
-          value: "2026-12-12T16:11:16+02:00",
-          label: {
-            text: "joon",
-            style: {
-              color: 'gray',
-              fontSize: "10px"
-            }
-          },
-          color: 'gray',
-          dashStyle: 'Dot',
-          width: 2,
-          zIndex: 3
-        }],
-      }],
+        plotLines: [],
+      },
 
       yAxis: [{
         title: {
@@ -524,7 +526,32 @@
       }
     }
 
-    Highcharts.chart('container_aws_monitor', chartOptionsContainerAWSMonitor)
+    chart_container_aws_monitor = Highcharts.chart('container_aws_monitor', chartOptionsContainerAWSMonitor)
+
+    async function getProcessedData(chartOptionsContainerAWSMonitor, chart) {
+      const v = await getRestartsData().catch((e) => console.log(e));
+      // console.log(chart.axes[0].min);
+      v.forEach(async (timestring) => {
+        // console.log(Date.parse(timestring));
+        var plotline = {
+          value: timestring.substring(0,19), // v.pop().substring(0,19), // "2026-12-11T19:11:16",
+          label: {
+            text: "reboot",
+            style: {
+              color: 'gray',
+              fontSize: "10px"
+            }
+          },
+          color: 'gray',
+          dashStyle: 'Dot',
+          width: 2,
+          zIndex: 3
+        };
+        chartOptionsContainerAWSMonitor.xAxis.plotLines.push(plotline);
+      });
+    }
+
+    getProcessedData(chartOptionsContainerAWSMonitor, chart_container_aws_monitor);
 
     {% endif %}
 
