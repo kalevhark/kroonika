@@ -515,6 +515,7 @@
           series = chart.series,
           xAxis = chart.xAxis,
           yAxis = chart.yAxis;
+        getProcessedData(chartOptionsContainerAWSMonitor, chart);
       },
 
       // The render event fires both on the first chart render and on redraws
@@ -523,6 +524,7 @@
           series = chart.series,
           xAxis = chart.xAxis,
           yAxis = chart.yAxis;
+        getProcessedData(chartOptionsContainerAWSMonitor, chart);
       }
     }
 
@@ -552,7 +554,7 @@
       });
     }
 
-    getProcessedData(chartOptionsContainerAWSMonitor, chart_container_aws_monitor);
+    // getProcessedData(chartOptionsContainerAWSMonitor, chart_container_aws_monitor);
 
     {% endif %}
 
