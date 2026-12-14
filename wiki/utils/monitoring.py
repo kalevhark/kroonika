@@ -32,7 +32,8 @@ def get_aws_log_data(
     AWS_CPUCREDIT_BALANCE_MAX = 576
 
     for timestamp in sorted(aws_data["aws_compute_resource_usage"].keys(), reverse=True):
-        dt_local = datetime.fromtimestamp(int(timestamp) / 1000).astimezone(ZoneInfo('Europe/Tallinn')).isoformat()
+        dt_local = timestamp
+        # dt_local = datetime.fromtimestamp(int(timestamp) / 1000).astimezone(ZoneInfo('Europe/Tallinn')).isoformat()
 
         try:
             aws_compute_resource_usage = aws_data["aws_compute_resource_usage"][timestamp]['Average']

@@ -415,20 +415,6 @@
     });
 
     {% if user.is_authenticated %}
-    async function getRestartsData() {
-      const url = "https://valgalinn.ee/api/kroonika/restarts/";
-      try {
-        const response = await fetch(url);
-        if (!response.ok) {
-          throw new Error(`Response status: ${response.status}`);
-        }
-
-        const result = await response.json();
-        return result;
-      } catch (error) {
-        console.error(error.message);
-      }
-    }
 
     const chartOptionsContainerAWSMonitor = {
       chart: {
@@ -458,6 +444,7 @@
       },
 
       xAxis: {
+        type: 'datetime',
         gridLineWidth: 1,
         plotLines: [],
       },
@@ -515,8 +502,6 @@
           series = chart.series,
           xAxis = chart.xAxis,
           yAxis = chart.yAxis;
-        getProcessedData(chartOptionsContainerAWSMonitor);
-        // console.log(xAxis);
       },
 
       // The render event fires both on the first chart render and on redraws
@@ -525,33 +510,137 @@
           series = chart.series,
           xAxis = chart.xAxis,
           yAxis = chart.yAxis;
-        getProcessedData(chartOptionsContainerAWSMonitor);
-        // console.log(xAxis);
       }
     }
 
-    chart_container_aws_monitor = Highcharts.chart('container_aws_monitor', chartOptionsContainerAWSMonitor)
+    /**
+    * Syncs restart timestamps from the kroonika API onto a Highcharts xAxis
+    * as plotLines (one dashed vertical line per restart).
+    *
+    * API returns a flat array of ISO 8601 strings:
+    *   ["2026-12-14T13:46:17+02:00", "2026-12-13T10:15:13+02:00", ...]
+    *
+    * @param {Highcharts.Chart} chart
+    * @param {Object}  [opts]
+    * @param {string}  [opts.url]
+    * @param {number}  [opts.axisIndex]   which xAxis (default 0)
+    * @param {string}  [opts.idPrefix]    namespace for created ids
+    * @param {number}  [opts.clusterMs]   merge restarts closer than this into one band (0 = off)
+    * @param {boolean} [opts.redraw]
+    * @returns {Promise<number>} how many lines/bands were drawn
+    */
+    async function updateRestartPlotLines(chart, opts = {}) {
+      const {
+        url          = 'https://valgalinn.ee/api/kroonika/restarts/',
+        axisIndex    = 0,
+        idPrefix     = 'restart-',
+        clusterMs    = 0,
+        redraw       = true,
+        fetchOptions = {}
+      } = opts;
 
-    async function getProcessedData(chartOptionsContainerAWSMonitor) {
-      const v = await getRestartsData().catch((e) => console.log(e));
-      v.forEach(async (timestring) => {
-        var plotline = {
-          value: timestring.substring(0,19), // v.pop().substring(0,19), // "2026-12-11T19:11:16",
-          label: {
-            text: "reboot",
-            style: {
-              color: 'gray',
-              fontSize: "10px"
+      const axis = chart?.xAxis?.[axisIndex];
+      if (!axis) throw new Error(`xAxis[${axisIndex}] not found`);
+
+      // 1. fetch ---------------------------------------------------------------
+      const res = await fetch(url, { headers: { Accept: 'application/json' }, ...fetchOptions });
+      if (!res.ok) throw new Error(`API ${res.status} ${res.statusText}`);
+
+      const raw = await res.json();
+      if (!Array.isArray(raw)) throw new Error('Expected a JSON array of timestamps');
+
+      // 2. parse + sort ascending ---------------------------------------------
+      const times = raw
+        .map(s => Date.parse(s))
+        .filter(Number.isFinite)
+        .sort((a, b) => a - b);
+
+      // 3. optionally group bursts (the API often has 2-5 restarts minutes apart)
+      const groups = [];
+      for (const t of times) {
+        const last = groups[groups.length - 1];
+        if (last && clusterMs > 0 && t - last.to <= clusterMs) {
+          last.to = t;
+          last.count++;
+        } else {
+          groups.push({ from: t, to: t, count: 1 });
+        }
+      }
+
+      // 4. drop anything we added previously -----------------------------------
+      for (const plb of (axis.plotLinesAndBands || []).slice()) {
+        const id = plb.id ?? plb.options?.id;
+        if (typeof id === 'string' && id.startsWith(idPrefix)) {
+          axis.removePlotBandOrLine(id);
+        }
+      }
+
+      // 5. draw ----------------------------------------------------------------
+      const fmt = v => Highcharts.dateFormat('%d.%m.%Y %H:%M', v);
+
+      groups.forEach((g, i) => {
+        console.log(g);
+        const id = idPrefix + i;
+
+        if (g.count > 1 && g.to > g.from) {
+          axis.addPlotBand({
+            id,
+            from: g.from,
+            to: g.to,
+            color: 'rgba(217, 83, 79, 0.15)',
+            zIndex: 2,
+            label: {
+              text: `${g.count}× restart`,
+              rotation: 90,
+              textAlign: 'left',
+              verticalAlign: 'top',
+              y: 6,
+              style: { fontSize: '10px', color: '#a94442' }
             }
-          },
-          color: 'gray',
-          dashStyle: 'Dot',
-          width: 2,
-          zIndex: 3
-        };
-        chartOptionsContainerAWSMonitor.xAxis.plotLines.push(plotline);
+          });
+        } else {
+          axis.addPlotLine({
+            id,
+            value: g.from,
+            color: '#d9534f',
+            width: 1,
+            dashStyle: 'ShortDash',
+            zIndex: 3,
+            label: {
+              text: fmt(g.from),
+              rotation: 90,
+              textAlign: 'left',
+              verticalAlign: 'top',
+              y: 6,
+              x: 2,
+              style: { fontSize: '9px', color: '#a94442' }
+            }
+          });
+        }
       });
+
+      if (redraw) chart.redraw();
+      return groups.length;
     }
+
+    Highcharts.setOptions({
+      time: { timezone: 'Europe/Tallinn' }
+    });
+
+    chart_container_aws_monitor = Highcharts.chart(
+      'container_aws_monitor', 
+      chartOptionsContainerAWSMonitor
+    );
+
+    // one line per restart (49 lines for your sample)
+    // updateRestartPlotLines(chart_container_aws_monitor);
+
+    // or collapse bursts within 15 minutes into a single shaded band
+    updateRestartPlotLines(chart_container_aws_monitor, { clusterMs: 15 * 60 * 1000 })
+      .then(n => console.log(`${n} restart markers drawn`));
+
+    // refresh periodically
+    setInterval(() => updateRestartPlotLines(chart_container_aws_monitor).catch(console.error), 60_000);
 
     {% endif %}
 
