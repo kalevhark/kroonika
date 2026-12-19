@@ -1,4 +1,10 @@
 # valgalinn.ee uptime watchdog — deploy & operate
+## IAM user policies needed:
+IAMFullAccess
+CloudWatchEventsFullAccess
+AWSLambda_FullAccess
+AWSCloudFormationFullAccess
+AmazonDynamoDBFullAccess
 
 ## Files
 | file | purpose |

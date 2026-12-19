@@ -1,0 +1,12 @@
+version = 0.1
+
+[default.deploy.parameters]
+stack_name = "valgalinn-uptime-monitor"
+resolve_s3 = true
+s3_prefix = "valgalinn-uptime-monitor"
+capabilities = "CAPABILITY_IAM"
+parameter_overrides = "TargetUrl=\"https://valgalinn.ee\" InstanceId=\"i-0b5997fd0c3cee800\" AlertEmail=\"kalev.hark@gmail.com\" AlertPhone=\"+3725027768\" RestartMode=\"reboot\" FailureThreshold=\"3\" PauseMinutes=\"5\""
+image_repositories = []
+
+[default.global.parameters]
+region = "eu-west-1"
