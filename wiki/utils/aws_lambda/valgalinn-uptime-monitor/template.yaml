@@ -1,0 +1,142 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  Uptime watchdog for valgalinn.ee - checks every 2 minutes, reboots the EC2
+  instance after 3 consecutive failures, state kept in DynamoDB,
+  e-mail + SMS alerting via SNS.
+
+Parameters:
+  TargetUrl:
+    Type: String
+    Default: https://valgalinn.ee
+  InstanceId:
+    Type: String
+    Description: EC2 instance to restart (i-xxxxxxxxxxxxxxxxx)
+  AlertEmail:
+    Type: String
+    Description: Address that receives alert / confirmation e-mails
+  AlertPhone:
+    Type: String
+    Description: SMS recipient in E.164 format, e.g. +3725xxxxxxx
+  RestartMode:
+    Type: String
+    Default: reboot
+    AllowedValues: [reboot, stop_start]
+  FailureThreshold:
+    Type: Number
+    Default: 3
+  PauseMinutes:
+    Type: Number
+    Default: 5
+
+Resources:
+
+  # ---------------- DynamoDB state table ---------------- #
+  MonitorStateTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: website-monitor-state
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: monitorId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: monitorId
+          KeyType: HASH
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+
+  # ---------------- SNS topics ---------------- #
+  EmailTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: website-monitor-email
+      Subscription:
+        - Protocol: email
+          Endpoint: !Ref AlertEmail
+
+  SmsTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: website-monitor-sms
+      Subscription:
+        - Protocol: sms
+          Endpoint: !Ref AlertPhone
+
+  # ---------------- Lambda ---------------- #
+  UptimeMonitorFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: valgalinn-uptime-monitor
+      CodeUri: ./
+      Handler: lambda_function.lambda_handler
+      Runtime: python3.12
+      Architectures: [arm64]
+      MemorySize: 256
+      Timeout: 120          # must cover stop_start waiter if used -> raise to 300
+      ReservedConcurrentExecutions: 1
+      Environment:
+        Variables:
+          STATE_TABLE: !Ref MonitorStateTable
+          MONITOR_ID: valgalinn.ee
+          TARGET_URL: !Ref TargetUrl
+          INSTANCE_ID: !Ref InstanceId
+          RESTART_MODE: !Ref RestartMode
+          FAILURE_THRESHOLD: !Ref FailureThreshold
+          PAUSE_MINUTES: !Ref PauseMinutes
+          HTTP_TIMEOUT: '10'
+          HTTP_RETRIES: '2'
+          EMAIL_TOPIC_ARN: !Ref EmailTopic
+          SMS_TOPIC_ARN: !Ref SmsTopic
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref MonitorStateTable
+        - SNSPublishMessagePolicy:
+            TopicName: !GetAtt EmailTopic.TopicName
+        - SNSPublishMessagePolicy:
+            TopicName: !GetAtt SmsTopic.TopicName
+        - Statement:
+            - Effect: Allow
+              Action:
+                - ec2:RebootInstances
+                - ec2:StopInstances
+                - ec2:StartInstances
+              Resource: !Sub arn:aws:ec2:${AWS::Region}:${AWS::AccountId}:instance/${InstanceId}
+            - Effect: Allow
+              Action: ec2:DescribeInstances
+              Resource: '*'
+      Events:
+        EveryTwoMinutes:
+          Type: Schedule
+          Properties:
+            Schedule: rate(2 minutes)
+            Name: valgalinn-uptime-2min
+            Description: Probe valgalinn.ee every two minutes
+
+  # ---------------- Operational alarm on the Lambda itself ---------------- #
+  LambdaErrorAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: valgalinn-monitor-lambda-errors
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref UptimeMonitorFunction
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      AlarmActions: [!Ref EmailTopic]
+      TreatMissingData: notBreaching
+
+Outputs:
+  FunctionName:
+    Value: !Ref UptimeMonitorFunction
+  StateTable:
+    Value: !Ref MonitorStateTable
+  EmailTopicArn:
+    Value: !Ref EmailTopic
+  SmsTopicArn:
+    Value: !Ref SmsTopic
