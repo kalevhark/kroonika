@@ -287,10 +287,10 @@ class DaatumitegaManager(models.Manager):
         if not lemmas:
             return None
         if mode == "phrase":
-            return SearchQuery(" <-> ".join(lemmas), search_type="raw", config=CONFIG)
+            return SearchQuery(" <-> ".join(lemmas), search_type="raw", config=NLP_CONFIG)
         op = " & " if mode == "and" else " | "
         terms = [f"{l}:*" if prefix else l for l in lemmas]
-        return SearchQuery(op.join(terms), search_type="raw", config=CONFIG)
+        return SearchQuery(op.join(terms), search_type="raw", config=NLP_CONFIG)
 
     def search(self, user_input, *, mode="and"):
         model_name = self.model.__name__
