@@ -35,7 +35,7 @@ from django.core.paginator import EmptyPage, PageNotAnInteger, Paginator
 from django.db.models import \
     Count, Max, Min, \
     Case, F, Func, Q, QuerySet, When, \
-    Value, CharField, IntegerField, \
+    Value, CharField, IntegerField, JSONField, \
     ExpressionWrapper
 from django.db.models.functions import Concat, Extract, ExtractYear, ExtractMonth, ExtractDay
 from django.http import Http404, HttpResponse, HttpResponseForbidden, HttpResponseBadRequest, HttpResponseRedirect, JsonResponse, QueryDict
@@ -1773,17 +1773,10 @@ class AadressUpdate(LoginRequiredMixin, UserPassesTestMixin, UpdateView):
 # Artiklite otsimise/filtreerimise seaded
 #
 class ArtikkelFilter(django_filters.FilterSet):
+
     nimi_sisaldab = django_filters.CharFilter(method='nimi_sisaldab_filter')
     artikkel_sisaldab = django_filters.CharFilter(method='artikkel_sisaldab_filter')
-
-    class Meta:
-        model = Artikkel
-        fields = {
-            'hist_year': ['exact'],
-            # 'kirjeldus': ['icontains'],
-            # 'isikud__perenimi': ['icontains'],
-            }
-
+        
     def __init__(self, *args, **kwargs):
         super(ArtikkelFilter, self).__init__(*args, **kwargs)
         # at startup user doesn't push Submit button, and QueryDict (in data) is empty
@@ -1812,6 +1805,23 @@ class ArtikkelFilter(django_filters.FilterSet):
         return queryset
 
 
+    class Meta:
+        model = Artikkel
+        fields = {
+            'hist_year': ['exact'],
+        }
+        # Generic Search: Override JSONField to allow string-based containment search
+        filter_overrides = {
+            JSONField: {
+                'filter_class': django_filters.CharFilter,
+                'extra': lambda f: {
+                    'lookup_expr': 'icontains',
+                    'label': 'Search (JSON)',
+                },
+            },
+        }
+    
+    
 #
 # Artiklite otsimise/filtreerimise vaade
 #
@@ -1819,6 +1829,7 @@ class ArtikkelFilterView(FilterView):
     model = Artikkel
     paginate_by = 20
     template_name = 'wiki/artikkel_filter.html'
+    filterset_class = ArtikkelFilter
     # filterset_fields = {
     #         'hist_year',
     #         'kirjeldus',
@@ -2838,7 +2849,6 @@ def switch_vkj_ukj(request, calendar_system):
 
     return HttpResponse(calendar_system)
 
-from django.db.models import JSONField
 
 class KaardiobjektFilter(django_filters.FilterSet): # TODO: ei tööta, JSONField probleem
 

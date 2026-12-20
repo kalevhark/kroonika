@@ -63,7 +63,7 @@
         <i class="{% icon_object obj %}"></i>&nbsp;
         <a
             class="hover-artikkel"
-            href="{% url 'wiki:wiki_kaardiobjekt_detail' pk=obj.id %}"
+            href="{% url 'wiki:wiki_kaardiobjekt_detail' pk=obj.id slug=obj.slug %}"
           >
           {{ obj.kaart.aasta }}: {{ obj }} ({{ obj.get_tyyp_display|lower }}) 
         </a>

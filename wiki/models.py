@@ -28,7 +28,12 @@ import string
 from django.conf import settings
 from django.contrib.auth.models import User
 from django.contrib.postgres.indexes import GinIndex
-from django.contrib.postgres.search import SearchVectorField
+from django.contrib.postgres.search import (
+    SearchVectorField, 
+    SearchQuery, 
+    SearchRank, 
+    SearchVector
+)
 from django.core.files.base import ContentFile
 from django.core.mail import EmailMultiAlternatives
 from django.db import models
@@ -92,7 +97,7 @@ PATTERN_PILT = settings.KROONIKA['PATTERN_PILT']
 PATTERN_VIIDE = settings.KROONIKA['PATTERN_VIIDE']
 PREDECESSOR_DESCENDANT_NAMES = settings.KROONIKA['PREDECESSOR_DESCENDANT_NAMES']
 CALENDAR_SYSTEM_DEFAULT = settings.KROONIKA['CALENDAR_SYSTEM_DEFAULT']
-
+NLP_CONFIG = "simple"
 
 def get_calendarstatus(request) -> str:
     """
@@ -120,6 +125,30 @@ class DaatumitegaManager(models.Manager):
     Manager, mis filtreerib kirjed vastavalt kasutajaõigustele ja lisab objektidele daatumitega seotud abiväljad.
     """
 
+    """
+    page = RFK.objects.search("puudega inimese kaart")[:20]
+
+    # 3 snippets, ±6 words context
+    for d in page.highlight("puudega inimese kaart"):
+        print(d.headline_Translated_description, d.Translated_description)
+
+    # detail view: mark EVERY matching fragment in the whole document
+    doc = RFK.objects.filter(pk=pk).highlight(q, mark_all_matches=True)[0]
+
+    # phrase mode marks the whole inflected phrase as one <mark>
+    RFK.objects.search(q, mode="phrase")[:20].highlight(q, mode="phrase")
+
+    """
+
+    # def update_search_vector(self):
+    #     model_name = self.model.__name__
+    #     if model_name == 'Artikkel':
+    #         return self.update(
+    #             search_vector=(
+    #                 SearchVector("kirjeldus_lemmas", weight="A", config=NLP_CONFIG)
+    #             )
+    #         )
+    
     def daatumitega(self, request=None):
         model_name = self.model.__name__
 
@@ -251,7 +280,66 @@ class DaatumitegaManager(models.Manager):
         model_ids = reduce(or_, [sel_aastal_dob, sel_aastal_yob, sel_aastal_doe])
         sel_aastal = initial_qs.filter(id__in=model_ids).order_by(ExtractDay('dob'))
         return sel_aastal
-    
+
+    @staticmethod
+    def _tsquery(user_input, *, mode="and", prefix=True):
+        lemmas = lemmatize_query(user_input)
+        if not lemmas:
+            return None
+        if mode == "phrase":
+            return SearchQuery(" <-> ".join(lemmas), search_type="raw", config=CONFIG)
+        op = " & " if mode == "and" else " | "
+        terms = [f"{l}:*" if prefix else l for l in lemmas]
+        return SearchQuery(op.join(terms), search_type="raw", config=CONFIG)
+
+    def search(self, user_input, *, mode="and"):
+        model_name = self.model.__name__
+        if model_name != "Artikkel":
+            return self.none()
+        q = self._tsquery(user_input, mode=mode)
+        if q is None:
+            return self.none()
+        return (
+            self.annotate(
+                rank=SearchRank(
+                    F("search_vector"), 
+                    q, 
+                    normalization=Value(32)
+                )
+            )
+            .filter(Q(search_vector=q) | Q(Translated_description__icontains=user_input))
+            .order_by("-rank")
+        )
+
+    # ---- highlighting happens on the PAGE only, never on the whole result set ----
+    def highlight(
+        self, 
+        user_input, *, 
+        mode="or", 
+        prefix=True, 
+        fields=(
+            "kirjeldus", 
+        ),
+        radius=6, 
+        max_fragments=3, 
+        mark_all_matches=False
+    ):
+        """
+        Returns a *list* of objects with .headline_<field> attributes.
+        mark_all_matches=True -> every matching lemma in the full text is marked.
+        """
+        q_lemmas = lemmatize_query(user_input)
+        objs = list(self)
+        for obj in objs:
+            for f in fields:
+                text  = getattr(obj, f) or ""
+                lmap  = getattr(obj, f"{f}_lemma_map", None) or []
+                spans = match_spans(lmap, q_lemmas, mode=mode, prefix=prefix)
+                setattr(obj, f"headline_{f}", make_headline(
+                    text, spans, radius=radius,
+                    max_fragments=None if mark_all_matches else max_fragments))
+                setattr(obj, f"hits_{f}", len(spans))
+        return objs
 
 class BaasAddUpdateInfoModel(models.Model):
     """
@@ -792,7 +880,7 @@ class BaasObjectMixinModel(BaasObjectDatesModel, BaasAddUpdateInfoModel):
     )
     
     # show base object dates according ukj/vkj choice
-    objects = DaatumitegaManager()
+    objects = DaatumitegaManager() #.as_manager()
 
     class Meta:
         abstract = True
@@ -806,6 +894,11 @@ class BaasObjectMixinModel(BaasObjectDatesModel, BaasAddUpdateInfoModel):
             self.hist_endyear = self.hist_enddate.year
             self.hist_endmonth = self.hist_enddate.month
         if isinstance(self, Artikkel):
+            # Uuendame lemmad
+            self.kirjeldus_lemma_map = lemma_map(
+                self.kirjeldus
+            )
+            self.kirjeldus_lemmas = " ".join(l[2][0] for l in self.kirjeldus_lemma_map)            
             # Täidame järjestuseks vajaliku kuupäevavälja olemasolevate põhjal
             if self.hist_date:
                 self.hist_searchdate = self.hist_date
@@ -830,8 +923,15 @@ class BaasObjectMixinModel(BaasObjectDatesModel, BaasAddUpdateInfoModel):
         else: # Organisatsioon, Objekt
             value = self.nimi
         self.slug = slugify(value, allow_unicode=True)
-
         super().save(*args, **kwargs)
+        # uuendame otsinguvektorit
+        if isinstance(self, Artikkel):
+            type(self).objects.filter(pk=self.pk).update(
+                search_vector=(
+                    SearchVector("kirjeldus_lemmas", weight="A", config=NLP_CONFIG)
+                )
+            )
+
 
     # Keywords
     @property

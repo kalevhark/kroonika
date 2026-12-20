@@ -7,7 +7,14 @@ from estnltk import Text
 
 _local = threading.local()
 _TSQUERY_UNSAFE = re.compile(r"[^\w\-]", re.UNICODE)
-STOPWORDS = {"ja","või","ning","aga","et","kui","see","olema","ka","veel","siis","kuid","ei","mis","kes","oma"}
+STOPWORDS = {
+    "ja","või","ning",
+    "aga","et","kui","see",
+    "olema","ka","veel","siis","kuid",
+    "ei","mis","kes","oma",
+    # "isik_", "organisatsioon_", "objekt_",
+    # "pilt_", "viide_"
+}
 SKIP_POS = {"Z"}
 
 def _warm():
