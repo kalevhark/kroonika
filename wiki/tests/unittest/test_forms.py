@@ -52,7 +52,7 @@ class AddArtikkelForm(TestCase):
                 }
             )
             self.assertEqual(
-                form.errors.get("kirjeldus"), "kirjeldus"
+                form.errors.get("kirjeldus"), None
             )
             self.assertTrue(form.is_valid())
 

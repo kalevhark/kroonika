@@ -1,5 +1,5 @@
 """
-kroonika wiki mudelid.
+kroonika wiki mudelid ja managerid.
 
 hist_date: algushetke originaalkuupäev kehtinud kalendri järgi
 hist_year: algushetke aasta
@@ -10,7 +10,10 @@ hist_endyear: l6pphetke aasta
 dob = vastavalt valikule vkj v6i ukj hist_date j2rgi arvutatud kuup2ev
 doe = vastavalt valikule vkj v6i ukj hist_enddate j2rgi arvutatd kuup2ev
 """
-from datetime import date, datetime, timedelta
+from datetime import (
+    date, 
+    datetime, timedelta
+)
 from functools import reduce
 from io import BytesIO
 import itertools
@@ -21,16 +24,23 @@ import os.path
 import re
 import string
 
-from django.apps import apps
+# from django.apps import apps
 from django.conf import settings
 from django.contrib.auth.models import User
 from django.core.files.base import ContentFile
 from django.core.mail import EmailMultiAlternatives
 from django.db import models
-from django.db.models import \
-    Max, Case, F, QuerySet, When, \
+from django.db.models import (
+    Max, Case, F, 
+    QuerySet, 
+    When,
     Value, CharField, DateField, IntegerField
-from django.db.models.functions import Cast, Concat, Coalesce, ExtractYear, ExtractMonth, ExtractDay, LPad
+)
+from django.db.models.functions import (
+    Cast, Concat, Coalesce, 
+    ExtractYear, ExtractMonth, ExtractDay, 
+    LPad
+)
 from django.db.models.signals import pre_save, post_save
 from django.dispatch import receiver
 from django.template.loader import render_to_string
@@ -42,13 +52,22 @@ from django.utils.text import slugify
 
 import folium
 
-# from idna import intranges_contain
 from markdownx.models import MarkdownxField
 from markdownx.utils import markdownify
 
 from PIL import Image
 
 from shapely.geometry import shape
+
+from .highlight import (
+    make_headline, 
+    match_spans
+)
+from .nlp import (
+    lemmatize_query, 
+    lemma_map, 
+    lemmatized_text
+)
 
 KUUD = (
     (1, 'jaanuar'),
@@ -1245,16 +1264,16 @@ class Artikkel(BaasObjectMixinModel):
         blank=True
     )
     # Sisu
-    body_text = MarkdownxField(
-        'Lugu',
-        help_text='<br>'.join(
-            [
-                'Tekst (MarkDown on toetatud);',
-                'Pildi lisamiseks: [pilt_nnnn];',
-                'Viite lisamiseks isikule, asutisele või kohale: nt [Mingi Isik]([isik_nnnn])',
-            ]
-        )
-    )
+    # body_text = MarkdownxField(
+    #     'Lugu',
+    #     help_text='<br>'.join(
+    #         [
+    #             'Tekst (MarkDown on toetatud);',
+    #             'Pildi lisamiseks: [pilt_nnnn];',
+    #             'Viite lisamiseks isikule, asutisele või kohale: nt [Mingi Isik]([isik_nnnn])',
+    #         ]
+    #     )
+    # )
     # Seotud:
     isikud = models.ManyToManyField(
         Isik,

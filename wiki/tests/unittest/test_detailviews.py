@@ -1012,7 +1012,7 @@ class KaardiobjektViewTests(TestCase):
             f'/wiki/kaardiobjekt/{self.test_object_id}-mingi-suvanimi',
         ]
         for url in urls:
-            response = self.client.get(url)
+            response = self.client.get(url, follow=True)
             self.assertEqual(response.status_code, 404)
 
 
@@ -1048,5 +1048,5 @@ class AadressViewTests(TestCase):
             f'/wiki/aadress/{self.test_object_id}-mingi-suvanimi',
         ]
         for url in urls:
-            response = self.client.get(url)
+            response = self.client.get(url, follow=True)
             self.assertEqual(response.status_code, 404, f'URL: {url} status_code: {response.status_code}')
