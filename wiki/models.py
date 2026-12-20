@@ -27,6 +27,8 @@ import string
 # from django.apps import apps
 from django.conf import settings
 from django.contrib.auth.models import User
+from django.contrib.postgres.indexes import GinIndex
+from django.contrib.postgres.search import SearchVectorField
 from django.core.files.base import ContentFile
 from django.core.mail import EmailMultiAlternatives
 from django.db import models
@@ -1274,6 +1276,12 @@ class Artikkel(BaasObjectMixinModel):
     #         ]
     #     )
     # )
+
+    # EstNLTK output – what we actually search against
+    kirjeldus_lemmas = models.TextField(blank=True, editable=False)
+    kirjeldus_lemma_map = models.JSONField(default=list, editable=False)
+    search_vector = SearchVectorField(null=True, editable=False)
+
     # Seotud:
     isikud = models.ManyToManyField(
         Isik,
@@ -1329,6 +1337,9 @@ class Artikkel(BaasObjectMixinModel):
         verbose_name = "Lugu"
         verbose_name_plural = "Lood" # kasutame eesti keeles suupärasemaks tegemiseks
         default_manager_name = "objects"
+        indexes = [
+            GinIndex(fields=["search_vector"], name="artikkel_sv_gin"),
+        ]
 
     
     def headline(self):
