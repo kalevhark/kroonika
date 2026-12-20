@@ -38,7 +38,7 @@ from django.core.files.base import ContentFile
 from django.core.mail import EmailMultiAlternatives
 from django.db import models
 from django.db.models import (
-    Max, Case, F, 
+    Max, Case, F, Q,
     QuerySet, 
     When,
     Value, CharField, DateField, IntegerField
