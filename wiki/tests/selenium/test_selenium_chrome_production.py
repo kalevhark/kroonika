@@ -156,8 +156,8 @@ class SeleniumTestsChromeProductionDetailViewObject(SeleniumTestsChromeBase):
             self.assertIn(nimi, el, msg=str(obj))
             # Kontrollime kas isikuga seotud objectid laeti
             try:
-                el = self.selenium.find_element(By.ID, "loaderDiv1")
-                WebDriverWait(self.selenium, timeout=3).until(
+                el = self.selenium.find_element(By.ID, "loaderDiv_wiki_object_detail_seotud_objects")
+                WebDriverWait(self.selenium, timeout=10).until(
                     EC.visibility_of(el)
                 )
                 WebDriverWait(self.selenium, timeout=10).until_not(

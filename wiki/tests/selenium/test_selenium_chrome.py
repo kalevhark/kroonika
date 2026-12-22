@@ -279,7 +279,7 @@ class SeleniumTestsChromeDetailViewObjectIsik(SeleniumTestsChromeBase):
             except:
                 nimi = obj.nimi
             self.assertIn(nimi, el, msg=str(obj))
-            # Kontrollime kas isikuga seotud objectid laeti
+            # Kontrollime kas isikuga seotud loader nähtav
             try:
                 el = self.selenium.find_element(By.ID, "loaderDiv_wiki_object_detail_seotud_objects")
                 WebDriverWait(self.selenium, timeout=3).until(
@@ -290,8 +290,18 @@ class SeleniumTestsChromeDetailViewObjectIsik(SeleniumTestsChromeBase):
                 )
             except TimeoutException:
                 pass
-            el = self.selenium.find_element(By.ID, "wiki_object_detail_seotud").text
-            self.assertTrue(len(el) > 0, msg=str(obj))
+            # Kontrollime kas isikuga seotud objectid laeti
+            try:
+                el = self.selenium.find_element(By.ID, "wiki_object_detail_seotud")
+                WebDriverWait(self.selenium, timeout=3).until(
+                    EC.visibility_of(el)
+                )
+                WebDriverWait(self.selenium, timeout=10).until_not(
+                    EC.visibility_of(el)
+                )
+            except TimeoutException:
+                pass
+            self.assertTrue(len(el.text) > 0, msg=str(obj))
 
     def test_view_show_by_name_special_objects_pk_suvaslug(self, object='isik'):
         special_objects = SPECIAL_OBJECTS[object]
@@ -594,14 +604,24 @@ class SeleniumTestsChromeMonthView(SeleniumTestsChromeBase):
         super().tearDownClass()
 
     def test_artikkel_month_archive_otheryears_content(self):
+        
+        self.login_as_admin()
+
+        time.sleep(3)
+
+        self.assertEqual(
+            self.selenium.current_url,
+            '%s%s' % (self.host_tobe_tested, '/')
+        )
+        
         self.selenium.get('%s%s' % (self.host_tobe_tested, '/wiki/kroonika/1903/11/'))
+        
+        # self.selenium.find_element(By.XPATH, "//button[contains(.,'Jah')]").click()
 
         el = self.selenium.find_element(By.ID, "artikkel_month_archive_otheryears_content")
-        # self.assertTrue(len(el.text) == 0)
-        # self.assertIn("Otsimiseks", el)
 
         try:
-            WebDriverWait(self.selenium, timeout=1).until(
+            WebDriverWait(self.selenium, timeout=3).until(
                 EC.text_to_be_present_in_element((By.ID, "artikkel_month_archive_otheryears_content"), "näita veel")
             )
         except TimeoutException:

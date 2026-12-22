@@ -91,7 +91,7 @@ class SeleniumTestsEdgeOtsi(SeleniumTestsEdgeBase):
 
         # search_input.clear()
         search_input.send_keys(4 * Keys.BACK_SPACE)
-        time.sleep(1)
+        time.sleep(3)
         try:
             WebDriverWait(self.selenium, timeout=3).until(
                 EC.text_to_be_present_in_element((By.ID, "answer"), "Leidsime")

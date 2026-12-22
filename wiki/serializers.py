@@ -237,6 +237,8 @@ class ArtikkelSerializer(ObjectSerializer):
     # dob = serializers.SerializerMethodField()
     # yob = serializers.SerializerMethodField()
     kirjeldus_lyhike = serializers.SerializerMethodField()
+    kirjeldus_marked = serializers.SerializerMethodField()
+    kirjeldus_marked_headline = serializers.SerializerMethodField()
 
     # pildid = PiltListingField(
     #     many=True,
@@ -255,6 +257,18 @@ class ArtikkelSerializer(ObjectSerializer):
     def get_kirjeldus_lyhike(self, obj):
         return obj.kirjeldus_lyhike
 
+    def get_kirjeldus_marked(self, obj):
+        try:
+            return obj.kirjeldus_marked
+        except:
+            return None
+
+    def get_kirjeldus_marked_headline(self, obj):
+            try:
+                return obj.kirjeldus_marked_headline
+            except:
+                return None
+            
     class Meta:
         model = Artikkel
         # fields = '__all__'
@@ -262,6 +276,15 @@ class ArtikkelSerializer(ObjectSerializer):
             'lehekylg', # TODO:Kuni Kroonika kõrvaldamiseni
             'kroonika', # TODO:Kuni Kroonika kõrvaldamiseni
             'hist_searchdate',
+            'kirjeldus_lemma_map', 
+            'kirjeldus_lemmas', 
+            'search_vector',
+            'created_by', 
+            'inp_date', 
+            'last_accessed', 
+            'mod_date', 
+            'total_accessed', 
+            'updated_by', 
         )
 
 

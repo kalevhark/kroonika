@@ -8,6 +8,7 @@ $( document ).ready(function() {
     data: {
       question: question,
       answer: 'Otsimiseks on vaja vähemalt ühte kolmetähelist sõna(osa)',
+      regex_checked: false,
       isik_api_url:'/api/isik/?format=json',
       organisatsioon_api_url: '/api/organisatsioon/?format=json',
       objekt_api_url: '/api/objekt/?format=json',
@@ -44,6 +45,10 @@ $( document ).ready(function() {
       question: function (newQuestion, oldQuestion) {
         this.answer = 'Ootan kuni lõpetad trükkimise...';
         this.debouncedGetAnswer();
+      },
+      regex_checked: function (newQuestion, oldQuestion) {
+        this.clearResults();
+        this.getAnswer();
       }
     },
     created: function () {
@@ -191,12 +196,13 @@ $( document ).ready(function() {
 
         // Päring artikkel
         url = this.artikkel_api_url;
-        axios.get(url, {
-          params: {
-            sisaldab: this.question,
-            // page: page
+        params = this.regex_checked ? {sisaldab: this.question}: {lemma: this.question};
+        axios.get(
+          url, 
+          {
+            params: params
           }
-        })
+        )
         .then(function (response) {
           vm.artikkel_results_count_all = response.data.count; // kokku leitud artikleid
           vm.artikkel_results_count_1st_page = response.data.results.length; // esimesel leheküljel artikleid
@@ -333,24 +339,18 @@ $( document ).ready(function() {
           case 'get_next_results_artiklid':
             // Päring artiklid
             url = vm.artikkel_results_next_page;
-
+            params = this.regex_checked ? {sisaldab: this.question}: {lemma: this.question};
             $.ajax(
               {
                 url: url,
                 dataType: 'json',
                 timeout: 300000,
-                params: {
-                  sisaldab: this.question,
-                },
+                params: params,
                 beforeSend: function () {
                   vm.loader_get_next_results_artiklid = true;
-                  // $("#loaderDiv_get_next_results_artiklid").show();
                 },
                 success: function (response) {
                   vm.artikkel_results_count_1st_page += response.results.length;
-                  // if (response.next) {
-                  //   response.next = response.next.replace("http://valgalinn.ee", "https://valgalinn.ee");
-                  // }
                   vm.artikkel_results_next_page = response.next;
                   if (vm.artikkel_results_count_all > 0) {
                     // Kui leiti

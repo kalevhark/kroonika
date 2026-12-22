@@ -417,6 +417,7 @@ class ArtikkelFilter(filters.FilterSet):
     kuu = django_filters.NumberFilter(field_name='hist_searchdate', lookup_expr='month')
     p2ev = django_filters.NumberFilter(field_name='hist_searchdate', lookup_expr='day')
     sisaldab = django_filters.CharFilter(method='filter_sisaldab')
+    lemma = django_filters.CharFilter(method='filter_lemma')
     erilised = django_filters.CharFilter(method='filter_erilised')
 
     def get_erilised(self)-> list:
@@ -457,6 +458,16 @@ class ArtikkelFilter(filters.FilterSet):
             queryset = queryset.filter(aasta_ja_kirjeldus__iregex=rf'{tag}')
         return queryset
 
+    def filter_lemma(self, queryset, field_name, value):
+        """otsi eesti keele lemmade abil"""
+        # value = value.translate(str.maketrans(TRANSLATION))
+        queryset = (
+            queryset.model.estnltk
+                .search(value)
+                .mark(value)
+        )
+        return queryset
+    
     def filter_erilised(self, queryset, field_name, value):
         """
         Otsib lugusid, mille toimumine on antud kuupäevaga seotud

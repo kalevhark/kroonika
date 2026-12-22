@@ -56,14 +56,27 @@
 
 {% block content %}
   <div class="w3-container" id="kroonika-api">
-    <div class="w3-container w3-cell-row">
-      Otsi:
-      <input
-          id="question"
-          placeholder="sõna(osa)..."
-          v-model="question"
-          ref="question" />
-      &nbsp;<span id="answer">[[ answer ]]</span>
+    <div class="w3-row-padding">
+      <div class="w3-col s12 m6 l4">
+        <div>
+          <input
+              class="w3-input w3-border" type="text"
+              id="question"
+              placeholder="Otsi sõna(osa)..."
+              v-model="question"
+              ref="question" 
+              />
+              <input type="checkbox" id="checkbox" v-model="regex_checked" />
+              <label for="checkbox">täpse fraasi otsing</label>
+            </div>
+      </div>
+      <div class="w3-col s12 m6 l4">
+        <div>
+          <span id="answer">[[ answer ]]</span>
+        </div>
+      </div>
+      <div class="w3-col s12 m6 l4">
+      </div>
     </div>
     <div class="w3-container w3-cell-row">
       <div class="w3-quarter"> <!-- vasakpoolne veerg -->
@@ -263,19 +276,36 @@
           </div>
           <ul class="w3-ul">
             <li class="w3-padding-small" style="list-style-type:none;" v-for="result in artikkel_results">
-                <a
-                    class="hover-artikkel tooltip-content"
-                    style="text-decoration: none;"
-                    v-bind:href="result.link">
-                  <span
-                          v-bind:title="result"
-                          data-model='Artikkel'
-                          v-bind:data-id="result.id"
-                          v-bind:id="'Artikkel_'+result.id">
-                    {% comment %} [[ result.yob ]]: [[ result.kirjeldus.slice(0, 100) ]][[ result.kirjeldus.length>100 ? '...' : '' ]] {% endcomment %}
-                    [[ result.yob ]]: [[ result.kirjeldus_lyhike ]]
-                  </span>
-                </a>
+              <a
+                  class="hover-artikkel tooltip-content"
+                  style="text-decoration: none;"
+                  v-bind:href="result.link"
+                  v-if="regex_checked"
+              >
+                [[ result.yob ]]: <span
+                    v-bind:title="result"
+                    data-model='Artikkel'
+                    v-bind:data-id="result.id"
+                    v-bind:id="'Artikkel_'+result.id"
+                    v-html="result.kirjeldus_lyhike"
+                >
+                </span>
+              </a>
+              <a
+                  class="hover-artikkel tooltip-content"
+                  style="text-decoration: none;"
+                  v-bind:href="result.link"
+                  v-else
+              >
+                [[ result.yob ]]: <span
+                    v-bind:title="result"
+                    data-model='Artikkel'
+                    v-bind:data-id="result.id"
+                    v-bind:id="'Artikkel_'+result.id"
+                    v-html="result.kirjeldus_marked_headline"
+                >
+                </span>
+              </a>
             </li>
           </ul>
           <div v-if="loader_get_next_results_artiklid">

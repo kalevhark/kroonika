@@ -30,25 +30,14 @@ from wiki.models import Artikkel, Isik, Organisatsioon, Objekt
 from wiki.tests import test_base
 SPECIAL_OBJECTS = test_base.SPECIAL_OBJECTS
 
-# SPECIAL_OBJECTS = {
-#     'isik': [
-#         62, # Johann Müllerson
-#     ],
-#     'organisatsioon': [
-#         13, # Säde selts
-#     ],
-#     'objekt': [  # TODO: Vajalik p2ring teha andmebaasist
-#         13,  # Kesk 21, Jaani kirik
-#         23,  # Kesk 11, raekoda
-#         24,  # Riia 5
-#         29,  # Tartu 2, vesiveski
-#         81,  # J. Kuperjanovi 9, Moreli maja
-#         102,  # Kesk 22, linnakooli hoone
-#         187,  # Kesk 19, Klasmanni maja
-#         # 256,  # Aia 12, Zenckeri villa
-#         354,  # J. Kuperjanovi 12, lõvidega maja
-#     ]
-# }
+def _login_as_admin(cls):
+    cls.selenium.get('%s%s' % (cls.host_tobe_tested, '/accounts/logout/'))
+    cls.selenium.get('%s%s' % (cls.host_tobe_tested, '/accounts/login/'))
+    username_input = cls.selenium.find_element(By.ID, "id_login")
+    username_input.send_keys(cls.USERNAME)
+    password_input = cls.selenium.find_element(By.ID, "id_password")
+    password_input.send_keys(cls.PASSWORD)
+    cls.selenium.find_element(By.ID, 'submit').click()
 
 def getData(model):
     detail_view_name = f'wiki:wiki_{model.__name__.lower()}_detail'
@@ -72,16 +61,9 @@ def getData(model):
 
 class SeleniumTestsChromeBase(StaticLiveServerTestCase):
 
-    # def test_driver_manager_chrome(self):
-    #     service = ChromeService(executable_path=ChromeDriverManager().install())
-    #     driver = webdriver.Chrome(service=service)
-    #     driver.quit()
-
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
-        # service = ChromeService(executable_path=ChromeDriverManager().install())
-        # cls.selenium = webdriver.Chrome(service=service)
         service = Service()
         options = webdriver.ChromeOptions()
         options.add_argument("--disable-search-engine-choice-screen")
@@ -96,9 +78,10 @@ class SeleniumTestsChromeBase(StaticLiveServerTestCase):
         cls.selenium.quit()
         super().tearDownClass()
 
+    def login_as_admin(cls):
+        _login_as_admin(cls)
+
     def test_driver_manager_chrome(self):
-        # service = ChromeService(executable_path=ChromeDriverManager().install())
-        # driver = webdriver.Chrome(service=service)
         service = Service()
         options = webdriver.ChromeOptions()
         driver = webdriver.Chrome(service=service, options=options)
@@ -106,13 +89,6 @@ class SeleniumTestsChromeBase(StaticLiveServerTestCase):
 
 
 class SeleniumTestsEdgeBase(StaticLiveServerTestCase):
-
-    # def test_edge_session(self):
-    #     service = EdgeService(executable_path=EdgeChromiumDriverManager().install())
-    #     driver = webdriver.Edge(service=service)
-    #     driver.quit()
-
-    # fixtures = ['user-data.json']
 
     @classmethod
     def setUpClass(cls):
@@ -131,3 +107,6 @@ class SeleniumTestsEdgeBase(StaticLiveServerTestCase):
     def tearDownClass(cls):
         cls.selenium.quit()
         super().tearDownClass()
+
+    def login_as_admin(cls):
+        _login_as_admin(cls)

@@ -2,9 +2,8 @@
 # use: python manage.py reindex_estnltk
 
 from django.core.management.base import BaseCommand
-from django.contrib.postgres.search import (
-    SearchVector
-)
+from django.contrib.postgres.search import SearchVector
+from django.db import connection
 
 from wiki.models import Artikkel
 from wiki.nlp import lemma_map
@@ -17,6 +16,7 @@ class Command(BaseCommand):
         p.add_argument("--batch", type=int, default=500)
 
     def handle(self, *a, **o):
+        """uuendame lemmade väljad ja indeksi"""
         qs = Artikkel.objects.order_by("pk").iterator(chunk_size=o["batch"])
         buf = []
         for doc in qs:

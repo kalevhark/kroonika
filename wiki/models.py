@@ -24,9 +24,9 @@ import os.path
 import re
 import string
 
-# from django.apps import apps
 from django.conf import settings
 from django.contrib.auth.models import User
+from django.contrib.postgres.fields import ArrayField
 from django.contrib.postgres.indexes import GinIndex
 from django.contrib.postgres.search import (
     SearchVectorField, 
@@ -41,7 +41,7 @@ from django.db.models import (
     Max, Case, F, Q,
     QuerySet, 
     When,
-    Value, CharField, DateField, IntegerField
+    Value, CharField, DateField, IntegerField, TextField
 )
 from django.db.models.functions import (
     Cast, Concat, Coalesce, 
@@ -66,14 +66,14 @@ from PIL import Image
 
 from shapely.geometry import shape
 
-from .highlight import (
-    make_headline, 
-    match_spans
+from .expressions import (
+    EstnltkHeadline, EstnltkMark,
+    HistDate, HistSearchIndex, HistYear, Ukj
 )
 from .nlp import (
     lemmatize_query, 
     lemma_map, 
-    lemmatized_text
+    # lemmatized_text
 )
 
 KUUD = (
@@ -119,128 +119,231 @@ def get_calendarstatus(request) -> str:
     else:
         return CALENDAR_SYSTEM_DEFAULT
 
+def get_filtered_queryset_for_user(
+    request, 
+    queryset
+):
+    user_is_staff = (
+        request and 
+        request.user.is_authenticated and 
+        request.user.is_staff
+    )
+    # Filtreerime kasutaja järgi
+    if queryset.model is Artikkel:
+        if user_is_staff:
+            pass
+        else:
+            queryset = queryset.filter(kroonika__isnull=True)
+    else:
+        # Kui andmebaas on Isik, Organisatsioon, Objekt
+        if not user_is_staff:
+            artikkel_qs = Artikkel.objects.daatumitega(request)
+            artikliga = queryset. \
+                filter(artikkel__in=artikkel_qs). \
+                values_list('id', flat=True)
+            viitega = queryset. \
+                filter(viited__isnull=False). \
+                values_list('id', flat=True)
+            viiteta_artiklita = queryset. \
+                filter(viited__isnull=True, artikkel__isnull=True). \
+                values_list('id', flat=True)
+            model_ids = reduce(or_, [artikliga, viitega, viiteta_artiklita])
+            queryset = queryset.filter(id__in=model_ids)
+    return queryset
+
+# def add_extra_fields_to_queryset(
+#     request, 
+#     queryset
+# ):
+#     """
+#     Arvuta abiväljad vastavalt kasutaja kalendrieelistusele
+#     # dob: day of begin|birth
+#     # doe: day of end
+#     # yob: year of begin|birth
+#     # yoe: year of end
+#     """
+    
+#     # kalendrisüsteemi valik
+#     calendar_system = get_calendarstatus(request)
+    
+#     if calendar_system == 'ukj':  # ukj
+#         queryset = queryset.annotate(
+#             dob=Case(
+#                 When(hist_date__gt=date(1918, 1, 31), then=F('hist_date')),
+#                 When(hist_date__gt=date(1900, 2, 28), then=F('hist_date') + timedelta(days=13)),
+#                 When(hist_date__gt=date(1800, 2, 28), then=F('hist_date') + timedelta(days=12)),
+#                 When(hist_date__gt=date(1700, 2, 28), then=F('hist_date') + timedelta(days=11)),
+#                 When(hist_date__gt=date(1582, 10, 5), then=F('hist_date') + timedelta(days=10)),
+#                 default=F('hist_date'),
+#                 output_field=DateField()
+#             ),
+#             doe=Case(
+#                 When(hist_enddate__gt=date(1918, 1, 31), then=F('hist_enddate')),
+#                 When(hist_enddate__gt=date(1900, 2, 28), then=F('hist_enddate') + timedelta(days=13)),
+#                 When(hist_enddate__gt=date(1800, 2, 28), then=F('hist_enddate') + timedelta(days=12)),
+#                 When(hist_enddate__gt=date(1700, 2, 28), then=F('hist_enddate') + timedelta(days=11)),
+#                 When(hist_enddate__gt=date(1582, 10, 5), then=F('hist_enddate') + timedelta(days=10)),
+#                 default=F('hist_enddate'),
+#                 output_field=DateField()
+#             )
+#         )
+#     else:  # vkj
+#         queryset = queryset.annotate(
+#             dob=F('hist_date'),
+#             doe=F('hist_enddate')
+#         )
+#     queryset = queryset.annotate(
+#         # dobm=Coalesce('dob__month', 'hist_month', 0, output_field=IntegerField()),
+#         yob=Coalesce('dob__year', 'hist_year', 0, output_field=IntegerField()),
+#         yoe=Coalesce('doe__year', 'hist_endyear', 0, output_field=IntegerField()),
+#     )
+#     return queryset
+
+def add_extra_fields_to_queryset(request, queryset):
+    """
+    Arvuta abiväljad vastavalt kasutaja kalendrieelistusele.
+    Kogu teisendusloogika asub PostgreSQL funktsioonides
+    (wiki_ukj / wiki_hist_date / wiki_year / wiki_search_index).
+
+    # dob: day of begin|birth
+    # doe: day of end
+    # yob: year of begin|birth
+    # yoe: year of end
+    """
+    calendar_system = get_calendarstatus(request)
+
+    if calendar_system == 'ukj':
+        # otsene funktsioonikutse -> saab kasutada funktsionaalset indeksit
+        queryset = queryset.annotate(
+            dob=Ukj(F('hist_date')),
+            doe=Ukj(F('hist_enddate')),
+        )
+    else:  # vkj
+        queryset = queryset.annotate(
+            dob=F('hist_date'),
+            doe=F('hist_enddate'),
+        )
+
+    queryset = queryset.annotate(
+        yob=HistYear(F('dob'), F('hist_year')),
+        yoe=HistYear(F('doe'), F('hist_endyear')),
+    )
+    return queryset
+
 
 class DaatumitegaManager(models.Manager):
     """
     Manager, mis filtreerib kirjed vastavalt kasutajaõigustele ja lisab objektidele daatumitega seotud abiväljad.
     """
 
-    """
-    page = RFK.objects.search("puudega inimese kaart")[:20]
-
-    # 3 snippets, ±6 words context
-    for d in page.highlight("puudega inimese kaart"):
-        print(d.headline_Translated_description, d.Translated_description)
-
-    # detail view: mark EVERY matching fragment in the whole document
-    doc = RFK.objects.filter(pk=pk).highlight(q, mark_all_matches=True)[0]
-
-    # phrase mode marks the whole inflected phrase as one <mark>
-    RFK.objects.search(q, mode="phrase")[:20].highlight(q, mode="phrase")
-
-    """
-
-    # def update_search_vector(self):
-    #     model_name = self.model.__name__
-    #     if model_name == 'Artikkel':
-    #         return self.update(
-    #             search_vector=(
-    #                 SearchVector("kirjeldus_lemmas", weight="A", config=NLP_CONFIG)
-    #             )
-    #         )
-    
     def daatumitega(self, request=None):
-        model_name = self.model.__name__
+        # model_name = self.model.__name__
 
-        # Kontrollime kas kasutaja on autenditud ja admin
-        user_is_staff = (request and request.user.is_authenticated and request.user.is_staff)
-
-        # kalendrisüsteemi valik
-        calendar_system = get_calendarstatus(request)
-
-        # default queryset from model
-        initial_queryset = super().get_queryset()
-
-        # Filtreerime kasutaja järgi
-        if model_name == 'Artikkel':
-            # Kui andmebaas on Artikkel
-            if user_is_staff:
-                filtered_queryset = initial_queryset
-            else:
-                filtered_queryset = initial_queryset.filter(kroonika__isnull=True)
-        else:
-            # Kui andmebaas on Isik, Organisatsioon, Objekt
-            if not user_is_staff:
-                artikkel_qs = Artikkel.objects.daatumitega(request)
-                artikliga = initial_queryset. \
-                    filter(artikkel__in=artikkel_qs). \
-                    values_list('id', flat=True)
-                viitega = initial_queryset. \
-                    filter(viited__isnull=False). \
-                    values_list('id', flat=True)
-                viiteta_artiklita = initial_queryset. \
-                    filter(viited__isnull=True, artikkel__isnull=True). \
-                    values_list('id', flat=True)
-                model_ids = reduce(or_, [artikliga, viitega, viiteta_artiklita])
-                filtered_queryset = initial_queryset.filter(id__in=model_ids)
-            else:
-                filtered_queryset = initial_queryset
-        # Arvutame abiväljad vastavalt kasutaja kalendrieelistusele
-        # dob: day of begin|birth
-        # doe: day of end
-        if calendar_system == 'ukj':  # ukj
-            filtered_queryset = filtered_queryset.annotate(
-                dob=Case(
-                    When(hist_date__gt=date(1918, 1, 31), then=F('hist_date')),
-                    When(hist_date__gt=date(1900, 2, 28), then=F('hist_date') + timedelta(days=13)),
-                    When(hist_date__gt=date(1800, 2, 28), then=F('hist_date') + timedelta(days=12)),
-                    When(hist_date__gt=date(1700, 2, 28), then=F('hist_date') + timedelta(days=11)),
-                    When(hist_date__gt=date(1582, 10, 5), then=F('hist_date') + timedelta(days=10)),
-                    default=F('hist_date'),
-                    output_field=DateField()
-                ),
-                doe=Case(
-                    When(hist_enddate__gt=date(1918, 1, 31), then=F('hist_enddate')),
-                    When(hist_enddate__gt=date(1900, 2, 28), then=F('hist_enddate') + timedelta(days=13)),
-                    When(hist_enddate__gt=date(1800, 2, 28), then=F('hist_enddate') + timedelta(days=12)),
-                    When(hist_enddate__gt=date(1700, 2, 28), then=F('hist_enddate') + timedelta(days=11)),
-                    When(hist_enddate__gt=date(1582, 10, 5), then=F('hist_enddate') + timedelta(days=10)),
-                    default=F('hist_enddate'),
-                    output_field=DateField()
-                )
-            )
-        else:  # vkj
-            filtered_queryset = filtered_queryset.annotate(
-                dob=F('hist_date'),
-                doe=F('hist_enddate')
-            )
-        filtered_queryset = filtered_queryset.annotate(
-            # dobm=Coalesce('dob__month', 'hist_month', 0, output_field=IntegerField()),
-            yob=Coalesce('dob__year', 'hist_year', 0, output_field=IntegerField()),
-            yoe=Coalesce('doe__year', 'hist_endyear', 0, output_field=IntegerField()),
+        queryset = get_filtered_queryset_for_user(
+            request, 
+            super().get_queryset() # default queryset from model
         )
-        if model_name == 'Artikkel':
-            filtered_queryset = filtered_queryset.annotate(
-                search_index=Concat(
-                    LPad(
-                        Cast(Coalesce('dob__year', 'hist_year', 0), output_field=CharField()),
-                        4, fill_text=Value("0")
-                    ),
-                    LPad(
-                        Cast(Coalesce('dob__month', 'hist_month', 0), output_field=CharField()),
-                        2, fill_text=Value("0")
-                    ),
-                    LPad(
-                        Cast(Coalesce('dob__day', 0), output_field=CharField()),
-                        2, fill_text=Value("0")
-                    ),
-                    LPad(
-                        Cast('id', output_field=CharField()),
-                        7, fill_text=Value("0")
-                    )
+
+        # # Kontrollime kas kasutaja on autenditud ja admin
+        # user_is_staff = (
+        #     request and 
+        #     request.user.is_authenticated and 
+        #     request.user.is_staff
+        # )
+        # # Filtreerime kasutaja järgi
+        # if queryset.model is Artikkel:
+        #     if user_is_staff:
+        #         pass
+        #     else:
+        #         queryset = queryset.filter(kroonika__isnull=True)
+        # else:
+        #     # Kui andmebaas on Isik, Organisatsioon, Objekt
+        #     if not user_is_staff:
+        #         artikkel_qs = Artikkel.objects.daatumitega(request)
+        #         artikliga = queryset. \
+        #             filter(artikkel__in=artikkel_qs). \
+        #             values_list('id', flat=True)
+        #         viitega = queryset. \
+        #             filter(viited__isnull=False). \
+        #             values_list('id', flat=True)
+        #         viiteta_artiklita = queryset. \
+        #             filter(viited__isnull=True, artikkel__isnull=True). \
+        #             values_list('id', flat=True)
+        #         model_ids = reduce(or_, [artikliga, viitega, viiteta_artiklita])
+        #         queryset = queryset.filter(id__in=model_ids)
+        
+        queryset = add_extra_fields_to_queryset(
+            request, 
+            queryset
+        )
+
+        # # kalendrisüsteemi valik
+        # calendar_system = get_calendarstatus(request)
+        
+        # # Arvutame abiväljad vastavalt kasutaja kalendrieelistusele
+        # # dob: day of begin|birth
+        # # doe: day of end
+        # if calendar_system == 'ukj':  # ukj
+        #     filtered_queryset = filtered_queryset.annotate(
+        #         dob=Case(
+        #             When(hist_date__gt=date(1918, 1, 31), then=F('hist_date')),
+        #             When(hist_date__gt=date(1900, 2, 28), then=F('hist_date') + timedelta(days=13)),
+        #             When(hist_date__gt=date(1800, 2, 28), then=F('hist_date') + timedelta(days=12)),
+        #             When(hist_date__gt=date(1700, 2, 28), then=F('hist_date') + timedelta(days=11)),
+        #             When(hist_date__gt=date(1582, 10, 5), then=F('hist_date') + timedelta(days=10)),
+        #             default=F('hist_date'),
+        #             output_field=DateField()
+        #         ),
+        #         doe=Case(
+        #             When(hist_enddate__gt=date(1918, 1, 31), then=F('hist_enddate')),
+        #             When(hist_enddate__gt=date(1900, 2, 28), then=F('hist_enddate') + timedelta(days=13)),
+        #             When(hist_enddate__gt=date(1800, 2, 28), then=F('hist_enddate') + timedelta(days=12)),
+        #             When(hist_enddate__gt=date(1700, 2, 28), then=F('hist_enddate') + timedelta(days=11)),
+        #             When(hist_enddate__gt=date(1582, 10, 5), then=F('hist_enddate') + timedelta(days=10)),
+        #             default=F('hist_enddate'),
+        #             output_field=DateField()
+        #         )
+        #     )
+        # else:  # vkj
+        #     filtered_queryset = filtered_queryset.annotate(
+        #         dob=F('hist_date'),
+        #         doe=F('hist_enddate')
+        #     )
+        # filtered_queryset = filtered_queryset.annotate(
+        #     # dobm=Coalesce('dob__month', 'hist_month', 0, output_field=IntegerField()),
+        #     yob=Coalesce('dob__year', 'hist_year', 0, output_field=IntegerField()),
+        #     yoe=Coalesce('doe__year', 'hist_endyear', 0, output_field=IntegerField()),
+        # )
+        
+        # if queryset.model == Artikkel:
+        #     queryset = queryset.annotate(
+        #         search_index=Concat(
+        #             LPad(
+        #                 Cast(Coalesce('dob__year', 'hist_year', 0), output_field=CharField()),
+        #                 4, fill_text=Value("0")
+        #             ),
+        #             LPad(
+        #                 Cast(Coalesce('dob__month', 'hist_month', 0), output_field=CharField()),
+        #                 2, fill_text=Value("0")
+        #             ),
+        #             LPad(
+        #                 Cast(Coalesce('dob__day', 0), output_field=CharField()),
+        #                 2, fill_text=Value("0")
+        #             ),
+        #             LPad(
+        #                 Cast('id', output_field=CharField()),
+        #                 7, fill_text=Value("0")
+        #             )
+        #         )
+        #     ).order_by('search_index')
+        if queryset.model == Artikkel:
+            queryset = queryset.annotate(
+                search_index=HistSearchIndex(
+                    F('dob'), F('hist_year'), F('hist_month'), F('id')
                 )
             ).order_by('search_index')
-        return filtered_queryset
+
+        return queryset
 
     def sel_kuul(self, request=None, month=None):
         initial_qs = self.model.objects.daatumitega(request)
@@ -281,6 +384,93 @@ class DaatumitegaManager(models.Manager):
         sel_aastal = initial_qs.filter(id__in=model_ids).order_by(ExtractDay('dob'))
         return sel_aastal
 
+    # @staticmethod
+    # def _tsquery(user_input, *, mode="and", prefix=True):
+    #     lemmas = lemmatize_query(user_input)
+    #     if not lemmas:
+    #         return None
+    #     if mode == "phrase":
+    #         return SearchQuery(" <-> ".join(lemmas), search_type="raw", config=NLP_CONFIG)
+    #     op = " & " if mode == "and" else " | "
+    #     terms = [f"{l}:*" if prefix else l for l in lemmas]
+    #     return SearchQuery(op.join(terms), search_type="raw", config=NLP_CONFIG)
+
+    # """
+    # page = Artikkel.objects.search("koer linnas")[:20]
+
+    # # detail view: mark EVERY matching fragment in the whole document
+    # doc = Artikkel.objects.filter(pk=pk).highlight(q, mark_all_matches=True)[0]
+
+    # # phrase mode marks the whole inflected phrase as one <mark>
+    # Artikkel.objects.highlight(q, mode="phrase")[:20]
+    # """
+    
+    # def search(self, user_input, *, mode="and"):
+    #     model_name = self.model.__name__
+    #     if model_name != "Artikkel":
+    #         return self.none()
+    #     q = self._tsquery(user_input, mode=mode)
+    #     if q is None:
+    #         return self.none()
+    #     return (
+    #         self.annotate(
+    #             rank=SearchRank(
+    #                 F("search_vector"), 
+    #                 q, 
+    #                 normalization=Value(32)
+    #             ),
+    #             headline=EstnltkHeadline(
+    #                 F("kirjeldus"), F("kirjeldus_lemma_map"),
+    #                 Value(list(lemmatize_query(user_input)), output_field=ArrayField(TextField())),
+    #                 Value(6),
+    #             )
+    #         )
+    #         .filter(Q(search_vector=q) | Q(kirjeldus__icontains=user_input))
+    #         .order_by("-rank")
+    #     )
+
+    # def mark(self, user_input, *, prefix=True, gap=1):
+    #     q = lemmatize_query(user_input)
+    #     if not q:
+    #         return self
+    #     return self.annotate(
+    #         kirjeldus_marked=EstnltkMark(F("kirjeldus"), F("kirjeldus_lemma_map"), q, gap=gap, prefix=prefix),
+    #         # title_marked=EstnltkMark(F("title"), F("title_lemma_map"), q, gap=gap, prefix=prefix),
+    #     )
+
+    # # ---- highlighting happens on the PAGE only, never on the whole result set ----
+    # def highlight(
+    #     self, 
+    #     user_input, *, 
+    #     mode="or", 
+    #     prefix=True, 
+    #     fields=(
+    #         "kirjeldus", 
+    #     ),
+    #     radius=6, 
+    #     max_fragments=3, 
+    #     mark_all_matches=False
+    # ):
+    #     """
+    #     Returns a *list* of objects with .headline_<field> attributes.
+    #     mark_all_matches=True -> every matching lemma in the full text is marked.
+    #     """
+    #     q_lemmas = lemmatize_query(user_input)
+    #     objs = list(self.search(user_input, mode=mode))
+    #     for obj in objs:
+    #         for f in fields:
+    #             text  = getattr(obj, f) or ""
+    #             lmap  = getattr(obj, f"{f}_lemma_map", None) or []
+    #             spans = match_spans(lmap, q_lemmas, mode=mode, prefix=prefix)
+    #             setattr(obj, f"headline_{f}", make_headline(
+    #                 text, spans, radius=radius,
+    #                 max_fragments=None if mark_all_matches else max_fragments))
+    #             setattr(obj, f"hits_{f}", len(spans))
+    #     return objs
+
+
+class ArtikkelQuerySet(models.QuerySet):
+
     @staticmethod
     def _tsquery(user_input, *, mode="and", prefix=True):
         lemmas = lemmatize_query(user_input)
@@ -292,54 +482,99 @@ class DaatumitegaManager(models.Manager):
         terms = [f"{l}:*" if prefix else l for l in lemmas]
         return SearchQuery(op.join(terms), search_type="raw", config=NLP_CONFIG)
 
-    def search(self, user_input, *, mode="and"):
-        model_name = self.model.__name__
-        if model_name != "Artikkel":
-            return self.none()
+    def search(
+        self, 
+        user_input, 
+        *, 
+        mode="and",
+        prefix=True,
+        request=None,
+        apply_permissions=True
+    ) -> QuerySet:
         q = self._tsquery(user_input, mode=mode)
         if q is None:
             return self.none()
+
+        queryset = get_filtered_queryset_for_user(
+            request, 
+            self # default queryset from model
+        )
+        queryset = add_extra_fields_to_queryset(
+            request,
+            queryset
+        )
         return (
-            self.annotate(
-                rank=SearchRank(
-                    F("search_vector"), 
-                    q, 
-                    normalization=Value(32)
-                )
-            )
-            .filter(Q(search_vector=q) | Q(Translated_description__icontains=user_input))
-            .order_by("-rank")
+            queryset
+            # annotate(
+            #     rank=SearchRank(
+            #         F("search_vector"), 
+            #         q, 
+            #         normalization=Value(32)
+            #     )
+            # )
+            # .filter(Q(search_vector=q) | Q(kirjeldus__icontains=user_input))
+            .filter(search_vector=q)
+            .order_by("hist_searchdate")
         )
 
     # ---- highlighting happens on the PAGE only, never on the whole result set ----
-    def highlight(
+    # def highlight(
+    #     self, 
+    #     user_input, 
+    #     *, 
+    #     mode="or", 
+    #     prefix=True, 
+    #     fields=("kirjeldus"),
+    #     radius=6, 
+    #     max_fragments=3, 
+    #     mark_all_matches=False
+    # ):
+    #     """
+    #     Returns a *list* of objects with .headline_<field> attributes.
+    #     mark_all_matches=True -> every matching lemma in the full text is marked.
+    #     """
+    #     q_lemmas = lemmatize_query(user_input)
+    #     objs = list(self)
+    #     for obj in objs:
+    #         for f in fields:
+    #             text  = getattr(obj, f) or ""
+    #             lmap  = getattr(obj, f"{f}_lemma_map", None) or []
+    #             spans = match_spans(lmap, q_lemmas, mode=mode, prefix=prefix)
+    #             setattr(obj, f"headline_{f}", make_headline(
+    #                 text, spans, radius=radius,
+    #                 max_fragments=None if mark_all_matches else max_fragments))
+    #             setattr(obj, f"hits_{f}", len(spans))
+    #     return objs
+
+    def mark(
         self, 
-        user_input, *, 
-        mode="or", 
+        user_input, 
+        *, 
         prefix=True, 
-        fields=(
-            "kirjeldus", 
-        ),
-        radius=6, 
-        max_fragments=3, 
-        mark_all_matches=False
+        gap=1
     ):
-        """
-        Returns a *list* of objects with .headline_<field> attributes.
-        mark_all_matches=True -> every matching lemma in the full text is marked.
-        """
-        q_lemmas = lemmatize_query(user_input)
-        objs = list(self)
-        for obj in objs:
-            for f in fields:
-                text  = getattr(obj, f) or ""
-                lmap  = getattr(obj, f"{f}_lemma_map", None) or []
-                spans = match_spans(lmap, q_lemmas, mode=mode, prefix=prefix)
-                setattr(obj, f"headline_{f}", make_headline(
-                    text, spans, radius=radius,
-                    max_fragments=None if mark_all_matches else max_fragments))
-                setattr(obj, f"hits_{f}", len(spans))
-        return objs
+        q = lemmatize_query(user_input)
+        if not q:
+            return self
+        return self.annotate(
+            kirjeldus_marked=EstnltkMark(
+                F("kirjeldus"), 
+                F("kirjeldus_lemma_map"), 
+                q, 
+                gap=gap, 
+                prefix=prefix
+            ),
+            kirjeldus_marked_headline=EstnltkHeadline(
+                F("kirjeldus"), 
+                F("kirjeldus_lemma_map"),
+                Value(
+                    q, 
+                    output_field=ArrayField(TextField())
+                ),
+                Value(20),
+            )
+        )
+
 
 class BaasAddUpdateInfoModel(models.Model):
     """
@@ -895,10 +1130,8 @@ class BaasObjectMixinModel(BaasObjectDatesModel, BaasAddUpdateInfoModel):
             self.hist_endmonth = self.hist_enddate.month
         if isinstance(self, Artikkel):
             # Uuendame lemmad
-            self.kirjeldus_lemma_map = lemma_map(
-                self.kirjeldus
-            )
-            self.kirjeldus_lemmas = " ".join(l[2][0] for l in self.kirjeldus_lemma_map)            
+            self.kirjeldus_lemma_map = lemma_map(self.kirjeldus)
+            self.kirjeldus_lemmas = " ".join(r[2][0] for r in self.kirjeldus_lemma_map)
             # Täidame järjestuseks vajaliku kuupäevavälja olemasolevate põhjal
             if self.hist_date:
                 self.hist_searchdate = self.hist_date
@@ -1413,6 +1646,8 @@ class Artikkel(BaasObjectMixinModel):
         blank=True,
         help_text="lehekülg"
     )
+
+    estnltk = ArtikkelQuerySet.as_manager()
 
     def __str__(self):
         summary = self.kirjeldus

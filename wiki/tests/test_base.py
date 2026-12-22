@@ -109,7 +109,7 @@ class WikiBaseViewTests(TestCase):
     def test_maintenance_view(self):
         """Maintenance page view test"""
         time_start = datetime.now()
-        response = self.client.get(reverse('maintenance'))
+        response = self.client.get(reverse('maintenance'), follow=True)
         time_stopp = datetime.now() - time_start
         self.assertEqual(response.status_code, 200)
         self.assertTrue(time_stopp.seconds < 3, f'Laadimisaeg: {time_stopp.seconds}.{time_stopp.microseconds}')

@@ -63,7 +63,7 @@ class SeleniumTestsEdgeProductionDetailViewObject(SeleniumTestsEdgeBase):
             self.assertIn(nimi, el, obj)
             # Kontrollime kas isikuga seotud objectid laeti
             try:
-                el = self.selenium.find_element(By.ID, "loaderDiv1")
+                el = self.selenium.find_element(By.ID, "loaderDiv_wiki_object_detail_seotud_objects")
                 WebDriverWait(self.selenium, timeout=3).until(
                     EC.visibility_of(el)
                 )
@@ -93,11 +93,12 @@ class SeleniumTestsChromeMonthView(SeleniumTestsEdgeBase):
         super().tearDownClass()
 
     def test_artikkel_month_archive_otheryears_content(self):
+
+        self.login_as_admin()
+        
         self.selenium.get('%s%s' % (self.host_tobe_tested, '/wiki/kroonika/1903/11/'))
 
         el = self.selenium.find_element(By.ID, "artikkel_month_archive_otheryears_content")
-        # self.assertTrue(len(el.text) == 0)
-        # self.assertIn("Otsimiseks", el)
 
         try:
             WebDriverWait(self.selenium, timeout=1).until(
