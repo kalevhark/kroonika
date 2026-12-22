@@ -313,6 +313,19 @@ KROONIKA = {
     'PATTERN_OBJECTS': r'\[([\wÀ-ÿ\s\"\-\,\.\(\)]+)\]\(\[(artikkel|isik|organisatsioon|objekt)_([0-9]*)\]\)',
     'PATTERN_PILT': r'\[pilt_([0-9]*)\]',
     'PATTERN_VIIDE': r'\[viide_([0-9]*)\]',
+    'KROONIKA_POSTGRESQL_DB_FUNCTIONS': { # PostgreSQL andmebaasi funktsioonid (SQL)
+        'ESTNLTK_FUNCTIONS': [
+            "estnltk_esc", 
+            "estnltk_mark", 
+            "estnltk_headline"
+        ],
+        'VKJUKJ_FUNCTIONS': [
+            "wiki_search_index", 
+            "wiki_year", 
+            "wiki_hist_date", 
+            "wiki_ukj"
+        ]
+    },
     'PREDECESSOR_DESCENDANT_NAMES': { # Objecti eellased välja labelid
         'Artikkel': {
             'predecessor_name': 'Eelnenud lugu',

@@ -1,9 +1,11 @@
 # wiki/management/commands/load_sql.py
+from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 from wiki.sql_loader import SQL_DIR, execute_sql_file, function_exists, sql_checksum
 
+KROONIKA_POSTGRESQL_DB_FUNCTIONS = settings.KROONIKA['KROONIKA_POSTGRESQL_DB_FUNCTIONS']
 
 class Command(BaseCommand):
     help = "Execute trusted .sql files from wiki/sql/ against the database."
@@ -43,8 +45,15 @@ class Command(BaseCommand):
             run()
 
         if not o["dry_run"] and not o["subdir"]:
-            for fn in ("estnltk_headline", "estnltk_esc", "estnltk_mark"):
-                ok = function_exists(fn, using=o["database"])
-                self.stdout.write(self.style.SUCCESS(f"  ✓ {fn}()") if ok
-                                  else self.style.ERROR(f"  ✗ {fn}() missing"))
+            fns = []
+            for _, item in KROONIKA_POSTGRESQL_DB_FUNCTIONS.items():
+                fns.extend(item)
+            if len(fns) > 0:
+                for fn in fns:
+                    ok = function_exists(fn, using=o["database"])
+                    self.stdout.write(
+                        self.style.SUCCESS(f"  ✓ {fn}()") 
+                        if ok
+                        else self.style.ERROR(f"  ✗ {fn}() missing")
+                    )
         self.stdout.write(self.style.SUCCESS("Done."))
