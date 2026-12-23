@@ -1,5 +1,5 @@
 
-from datetime import datetime
+from datetime import datetime, timedelta
 import json
 import re
 import subprocess
@@ -90,7 +90,7 @@ def get_aws_log_data(
         "latest-per_5min",
     ]
     
-    monitoring_data = []
+    monitoring_data = {}
     AWS_CPUCREDIT_BALANCE_MAX = 576
 
     # Create S3 client
@@ -110,7 +110,7 @@ def get_aws_log_data(
 
     monitoring_data["aws_compute_resource_usage"] = json.loads(object_content)
 
-    return monitoring_data
+    return json.loads(object_content)
 
 
 def get_aws_restarts_data(
@@ -139,8 +139,8 @@ def get_aws_restarts_data(
             
             if match:
                 dt_str = match.group(1)[:19]
-                dt_aware = datetime.datetime.strptime(dt_str, '%Y-%m-%d %H:%M:%S').astimezone(tz=EST_TZ)
-                if now - dt_aware < datetime.timedelta(hours=hours):
+                dt_aware = datetime.strptime(dt_str, '%Y-%m-%d %H:%M:%S').astimezone(tz=EST_TZ)
+                if now - dt_aware < timedelta(hours=hours):
                     restarts.append(dt_aware.isoformat())
                     # restarts.append(dt.datetime.strptime(dt_str, '%Y-%m-%d %H:%M:%S').timestamp() * 1000)
         return restarts.sort(reverse=True)
