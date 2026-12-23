@@ -10,6 +10,7 @@ from django.http import HttpRequest
 import redis
 
 EST_TZ = ZoneInfo("Europe/Tallinn")
+AWS_CPUCREDIT_BALANCE_MAX = 576
 
 def get_aws_log_data_old(
     request: HttpRequest = None
@@ -35,7 +36,6 @@ def get_aws_log_data_old(
             aws_data[report] = json.loads(r.get(report))
 
     monitoring_data = []
-    AWS_CPUCREDIT_BALANCE_MAX = 576
 
     for timestamp in sorted(aws_data["aws_compute_resource_usage"].keys(), reverse=True):
         dt_local = timestamp
@@ -111,7 +111,11 @@ def load_cloudwatch(report: str) -> dict[int, float]:
         ts = float(ts)
         # Timestamps are in milliseconds; normalise to whole seconds.
         epoch = int(round(ts / 1000.0)) if ts > 1e11 else int(round(ts))
-        out[epoch] = float(avg)
+        if report == "aws_cpucredit_balance":
+            value = lambda x: x / AWS_CPUCREDIT_BALANCE_MAX * 100
+        else:
+            value = lambda x: x
+        out[epoch] = float(value(avg))
     return out
 
 
@@ -183,6 +187,59 @@ def get_aws_log_data(
     return rows
 
 
+# --------------------------------------------------------------------------
+# journalctl --list-boots
+# --------------------------------------------------------------------------
+BOOT_TEXT_RE = re.compile(
+    r"^\s*(?P<idx>-?\d+)\s+(?P<bid>[0-9a-f]{32})\s+"
+    r"\w{3}\s+(?P<first>\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})\s+\S+"
+    r"\s*[—–-]+\s*"
+    r"(?:\w{3}\s+)?(?P<last>\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})"
+)
+
+# --------------------------------------------------------------------------
+# helpers
+# --------------------------------------------------------------------------
+def run(cmd: list[str], timeout: int = 30) -> tuple[int, str]:
+    try:
+        p = subprocess.run(cmd, capture_output=True, text=True, env=ENV, timeout=timeout)
+        return p.returncode, p.stdout
+    except (FileNotFoundError, subprocess.TimeoutExpired):
+        return 127, ""
+    
+def list_boots() -> list[dict]:
+    """Return boots newest-last: [{index, boot_id, first, last}] with epoch seconds."""
+    # systemd >= 250 can emit JSON directly
+    rc, outp = run(["journalctl", "--list-boots", "-o", "json", "--utc", "--no-pager"])
+    if rc == 0 and outp.strip().startswith("["):
+        try:
+            boots = []
+            for b in json.loads(outp):
+                boots.append({
+                    "index": b.get("index"),
+                    "boot_id": b.get("boot_id"),
+                    "first": (b.get("first_entry") or 0) / 1e6 or None,
+                    "last": (b.get("last_entry") or 0) / 1e6 or None,
+                })
+            return sorted(boots, key=lambda x: x["first"] or 0)
+        except (ValueError, TypeError):
+            pass
+
+    # older systemd: parse the table
+    rc, outp = run(["journalctl", "--list-boots", "--utc", "--no-pager"])
+    boots = []
+    if rc == 0:
+        for line in outp.splitlines():
+            m = BOOT_TEXT_RE.match(line)
+            if not m:
+                continue
+            def p(s):
+                return datetime.strptime(s, "%Y-%m-%d %H:%M:%S").replace(
+                    tzinfo=timezone.utc).timestamp()
+            boots.append({"index": int(m.group("idx")), "boot_id": m.group("bid"),
+                          "first": p(m.group("first")), "last": p(m.group("last"))})
+    return sorted(boots, key=lambda x: x["first"] or 0)
+
 def get_aws_restarts_data(
     request: HttpRequest = None,
     hours: int = 24
@@ -192,27 +249,28 @@ def get_aws_restarts_data(
     # data = json.loads(r.get(report))
     # data.sort(reverse=True)
     # return data
-    now = datetime.now(EST_TZ)
-    try:
-        # --list-boots shows all boots; --no-pager prevents the UI hang
-        cmd = ['journalctl', '--list-boots', '--no-pager']
-        output = subprocess.check_output(cmd, text=True)
+    # now = datetime.now(EST_TZ)
+    # try:
+    #     # --list-boots shows all boots; --no-pager prevents the UI hang
+    #     cmd = ['journalctl', '--list-boots', '--no-pager']
+    #     output = subprocess.check_output(cmd, text=True)
         
-        lines = output.strip().split('\n')
-        restarts = []
-        for line in lines:        
-            # Example line format:
-            # 0 8c2b53... Mon 2023-10-23 14:05:00 UTC—Mon 2023-10-23 15:00:00 UTC
+    #     lines = output.strip().split('\n')
+    #     restarts = []
+    #     for line in lines:        
+    #         # Example line format:
+    #         # 0 8c2b53... Mon 2023-10-23 14:05:00 UTC—Mon 2023-10-23 15:00:00 UTC
             
-            # Regex to find the first timestamp in the line
-            match = re.search(r'\w{3} (\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} \w+)', line)
+    #         # Regex to find the first timestamp in the line
+    #         match = re.search(r'\w{3} (\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} \w+)', line)
             
-            if match:
-                dt_str = match.group(1)[:19]
-                dt_aware = datetime.strptime(dt_str, '%Y-%m-%d %H:%M:%S').astimezone(tz=EST_TZ)
-                if now - dt_aware < timedelta(hours=hours):
-                    restarts.append(dt_aware.isoformat())
-                    # restarts.append(dt.datetime.strptime(dt_str, '%Y-%m-%d %H:%M:%S').timestamp() * 1000)
-        return restarts.sort(reverse=True)
-    except Exception as e:
-        return [f'Last restart status: error {e}']
+    #         if match:
+    #             dt_str = match.group(1)[:19]
+    #             dt_aware = datetime.strptime(dt_str, '%Y-%m-%d %H:%M:%S').astimezone(tz=EST_TZ)
+    #             if now - dt_aware < timedelta(hours=hours):
+    #                 restarts.append(dt_aware.isoformat())
+    #                 # restarts.append(dt.datetime.strptime(dt_str, '%Y-%m-%d %H:%M:%S').timestamp() * 1000)
+    #     return restarts.sort(reverse=True)
+    # except Exception as e:
+    #     return [f'Last restart status: error {e}']
+    return list_boots()

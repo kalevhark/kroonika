@@ -719,7 +719,7 @@ def lambda_handler(event, context):
         indent=2, 
         cls=DateTimeEncoder
     ).encode("utf-8")
-    aws_cpucredit_balance = get_compute_resource_usage(start_time, now)
+    aws_cpucredit_balance = get_cpucredit_balance(start_time, now)
     aws_cpucredit_balance_payload = json.dumps(
         aws_cpucredit_balance,
         ensure_ascii=False, 
