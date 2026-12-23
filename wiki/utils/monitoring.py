@@ -275,4 +275,9 @@ def get_aws_restarts_data(
     #     return restarts.sort(reverse=True)
     # except Exception as e:
     #     return [f'Last restart status: error {e}']
-    return list_boots()
+    reboots = list_boots() 
+    return [
+        el["first"]
+        for el
+        in reboots
+    ]
