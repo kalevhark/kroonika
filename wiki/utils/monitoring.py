@@ -1,5 +1,5 @@
 
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 import json
 import re
 import subprocess
@@ -79,38 +79,108 @@ def get_aws_log_data_old(
         )
     return monitoring_data
 
+from pathlib import Path
+
+def read_s3_bucket_file(
+    s3_bucket_file: str
+) -> str:
+     # Create S3 client
+    s3 = boto3.client("s3")
+    # Store bucket name
+    bucket_name = "valgalinn-logs"
+    response = s3.get_object(
+        Bucket=bucket_name, 
+        Key=f"reports/valgalinn/{s3_bucket_file}.json"
+    )
+    # Read the object’s content as text
+    content = response["Body"].read()
+    return content
+
+
+def load_cloudwatch(report: str) -> dict[int, float]:
+    """CloudWatch-style list of {Timestamp (ms), Average, Unit} -> {epoch_seconds: Average}."""
+    content = read_s3_bucket_file(report)
+    raw = json.load(content)
+
+    out: dict[int, float] = {}
+    for point in raw:
+        ts = point.get("Timestamp")
+        avg = point.get("Average")
+        if ts is None or avg is None:
+            continue
+        ts = float(ts)
+        # Timestamps are in milliseconds; normalise to whole seconds.
+        epoch = int(round(ts / 1000.0)) if ts > 1e11 else int(round(ts))
+        out[epoch] = float(avg)
+    return out
+
+
+def load_traffic(report: str) -> dict[int, tuple[int, int, int]]:
+    """nginx report JSON -> {epoch_seconds: (total, http_403, bots)}."""
+    content = read_s3_bucket_file(report)
+    raw = json.load(content)
+
+    buckets = raw["per_5min"]["data"]
+    out: dict[int, tuple[int, int, int]] = {}
+    for b in buckets:
+        epoch = b.get("epoch")
+        if epoch is None:  # fall back to parsing the ISO timestamp
+            epoch = int(datetime.fromisoformat(b["ts"]).timestamp())
+        out[int(epoch)] = (
+            int(b.get("total", 0)),
+            int(b.get("http_403", 0)),
+            int(b.get("bots", 0)),
+        )
+    return out
+
+def join_metrics(
+    usage_path: str,
+    credit_path: str,
+    traffic_path: str,
+    iso_timestamps: bool = False,
+) -> list[list]:
+    usage = load_cloudwatch(usage_path)
+    credits = load_cloudwatch(credit_path)
+    traffic = load_traffic(traffic_path)
+
+    common = sorted(usage.keys() & credits.keys() & traffic.keys())
+
+    rows: list[list] = []
+    for epoch in common:
+        total, http_403, bots = traffic[epoch]
+        ts = (
+            datetime.fromtimestamp(epoch, tz=timezone.utc).isoformat()
+            if iso_timestamps
+            else epoch
+        )
+        rows.append([ts, usage[epoch], credits[epoch], total, http_403, bots])
+    return rows
 
 def get_aws_log_data(
     request: HttpRequest = None
 ) -> list:
-
-    reports = [
+    """
+    loe andmed json failidest ja tekita list:
+    [
+        [
+            timestamp,
+            aws_compute_resource_usage,
+            aws_cpucredit_balance,
+            valgalinn_access_log_requests_total,
+            valgalinn_access_log_requests_403,
+            valgalinn_access_log_requests_bots,
+        ],
+        [...]
+    ]
+    """
+    rows = join_metrics(
         "aws_compute_resource_usage",
         "aws_cpucredit_balance",
         "latest-per_5min",
-    ]
-    
-    monitoring_data = {}
-    AWS_CPUCREDIT_BALANCE_MAX = 576
-
-    # Create S3 client
-    s3 = boto3.client(
-        "s3",
+        iso_timestamps = False,
     )
-    # Store bucket name
-    bucket_name = "valgalinn-logs"
 
-    # Read an object from the bucket
-    response = s3.get_object(
-        Bucket=bucket_name, 
-        Key=f"reports/valgalinn/{reports[0]}.json"
-    )
-    # Read the object’s content as text
-    object_content = response["Body"].read()
-
-    monitoring_data["aws_compute_resource_usage"] = json.loads(object_content)
-
-    return json.loads(object_content)
+    return rows
 
 
 def get_aws_restarts_data(
