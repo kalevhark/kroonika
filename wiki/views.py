@@ -21,6 +21,8 @@ from urllib.parse import urlencode
 
 from ajax_select.fields import autoselect_fields_check_can_add
 
+import boto3
+
 from django.apps import apps
 from django.conf import settings
 from django.contrib import messages
@@ -375,7 +377,6 @@ def info(request):
         context,
     )
 
-import boto3
 #
 # Andmed serveri logidest
 #
@@ -383,8 +384,6 @@ def logi(request):
     # Create S3 client
     s3 = boto3.client(
         "s3",
-        # aws_access_key_id=os.getenv("ac_key"),
-        # aws_secret_access_key=os.getenv("sac_key"),
     )
     # Store bucket name
     bucket_name = "valgalinn-logs"

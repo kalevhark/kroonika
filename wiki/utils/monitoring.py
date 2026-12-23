@@ -1,11 +1,17 @@
+
 from datetime import datetime
 import json
+import re
+import subprocess
 from zoneinfo import ZoneInfo
 
+import boto3
 from django.http import HttpRequest
 import redis
 
-def get_aws_log_data(
+EST_TZ = ZoneInfo("Europe/Tallinn")
+
+def get_aws_log_data_old(
     request: HttpRequest = None
 ) -> list:
     r = redis.Redis(host='localhost', port=6379, decode_responses=True)
@@ -73,9 +79,40 @@ def get_aws_log_data(
         )
     return monitoring_data
 
-import re
-import subprocess
-EST_TZ = ZoneInfo("Europe/Tallinn")
+
+def get_aws_log_data(
+    request: HttpRequest = None
+) -> list:
+
+    reports = [
+        "aws_compute_resource_usage",
+        "aws_cpucredit_balance",
+        "latest-per_5min",
+    ]
+    
+    monitoring_data = []
+    AWS_CPUCREDIT_BALANCE_MAX = 576
+
+    # Create S3 client
+    s3 = boto3.client(
+        "s3",
+    )
+    # Store bucket name
+    bucket_name = "valgalinn-logs"
+
+    # Read an object from the bucket
+    response = s3.get_object(
+        Bucket=bucket_name, 
+        Key=f"reports/valgalinn/{reports["aws_compute_resource_usage"]}.json"
+    )
+    # Read the object’s content as text
+    object_content = response["Body"].read()
+
+    monitoring_data["aws_compute_resource_usage"] = json.loads(object_content)
+
+    return monitoring_data
+
+
 def get_aws_restarts_data(
     request: HttpRequest = None,
     hours: int = 24
@@ -85,7 +122,7 @@ def get_aws_restarts_data(
     # data = json.loads(r.get(report))
     # data.sort(reverse=True)
     # return data
-    now = datetime.datetime.now(EST_TZ)
+    now = datetime.now(EST_TZ)
     try:
         # --list-boots shows all boots; --no-pager prevents the UI hang
         cmd = ['journalctl', '--list-boots', '--no-pager']
