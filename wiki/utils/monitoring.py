@@ -93,7 +93,7 @@ def read_s3_bucket_file(
         Key=f"reports/valgalinn/{s3_bucket_file}.json"
     )
     # Read the object’s content as text
-    content = response["Body"].read()
+    content = response["Body"].read().decode("utf-8")
     return content
 
 
