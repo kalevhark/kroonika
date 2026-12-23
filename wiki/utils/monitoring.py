@@ -1,6 +1,7 @@
 
 from datetime import datetime, timedelta, timezone
 import json
+import os
 import re
 import subprocess
 from zoneinfo import ZoneInfo
@@ -190,6 +191,7 @@ def get_aws_log_data(
 # --------------------------------------------------------------------------
 # journalctl --list-boots
 # --------------------------------------------------------------------------
+ENV = {**os.environ, "LC_ALL": "C", "TZ": "UTC", "SYSTEMD_COLORS": "0"}
 BOOT_TEXT_RE = re.compile(
     r"^\s*(?P<idx>-?\d+)\s+(?P<bid>[0-9a-f]{32})\s+"
     r"\w{3}\s+(?P<first>\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})\s+\S+"
