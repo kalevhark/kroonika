@@ -100,7 +100,7 @@ def read_s3_bucket_file(
 def load_cloudwatch(report: str) -> dict[int, float]:
     """CloudWatch-style list of {Timestamp (ms), Average, Unit} -> {epoch_seconds: Average}."""
     content = read_s3_bucket_file(report)
-    raw = json.load(content)
+    raw = json.loads(content)
 
     out: dict[int, float] = {}
     for point in raw:
@@ -118,7 +118,7 @@ def load_cloudwatch(report: str) -> dict[int, float]:
 def load_traffic(report: str) -> dict[int, tuple[int, int, int]]:
     """nginx report JSON -> {epoch_seconds: (total, http_403, bots)}."""
     content = read_s3_bucket_file(report)
-    raw = json.load(content)
+    raw = json.loads(content)
 
     buckets = raw["per_5min"]["data"]
     out: dict[int, tuple[int, int, int]] = {}
