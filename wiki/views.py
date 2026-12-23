@@ -375,7 +375,7 @@ def info(request):
         context,
     )
 
-import boto3
+# import boto3
 #
 # Andmed serveri logidest
 #
