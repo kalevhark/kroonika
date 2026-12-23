@@ -546,14 +546,18 @@
       const res = await fetch(url, { headers: { Accept: 'application/json' }, ...fetchOptions });
       if (!res.ok) throw new Error(`API ${res.status} ${res.statusText}`);
 
-      const raw = await res.json();
-      if (!Array.isArray(raw)) throw new Error('Expected a JSON array of timestamps');
+      const times = await res.json();
+      if (!Array.isArray(times)) throw new Error('Expected a JSON array of timestamps');
+      
+      // console.log(raw)
 
       // 2. parse + sort ascending ---------------------------------------------
-      const times = raw
-        .map(s => Date.parse(s))
-        .filter(Number.isFinite)
-        .sort((a, b) => a - b);
+      // const times = raw
+      //   .map(s => Date.parse(s))
+      //   .filter(Number.isFinite)
+      //   .sort((a, b) => a - b);
+
+      console.log(times);
 
       // 3. optionally group bursts (the API often has 2-5 restarts minutes apart)
       const groups = [];
