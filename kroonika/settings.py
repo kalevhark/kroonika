@@ -324,7 +324,17 @@ KROONIKA = {
             "wiki_year", 
             "wiki_hist_date", 
             "wiki_ukj"
-        ]
+        ],
+        # 'REGEX_SEARCH': [
+        #     "wiki_regex_valid",
+        #     "wiki_regex_empty",
+        #     "wiki_html_escape",
+        #     "wiki_haystack",
+        #     "wiki_mark",
+        #     "wiki_regex_count",
+        #     "wiki_headline",
+        #     "wiki_headline_rank"
+        # ]
     },
     'PREDECESSOR_DESCENDANT_NAMES': { # Objecti eellased välja labelid
         'Artikkel': {

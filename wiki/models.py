@@ -10,9 +10,12 @@ hist_endyear: l6pphetke aasta
 dob = vastavalt valikule vkj v6i ukj hist_date j2rgi arvutatud kuup2ev
 doe = vastavalt valikule vkj v6i ukj hist_enddate j2rgi arvutatd kuup2ev
 """
+from __future__ import annotations
+from contextlib import contextmanager
 from datetime import (
     date, 
-    datetime, timedelta
+    datetime, 
+    timedelta
 )
 from functools import reduce
 from io import BytesIO
@@ -34,9 +37,10 @@ from django.contrib.postgres.search import (
     SearchRank, 
     SearchVector
 )
+from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
 from django.core.mail import EmailMultiAlternatives
-from django.db import models
+from django.db import connection, models
 from django.db.models import (
     Max, Case, F, Q,
     QuerySet, 
@@ -68,13 +72,22 @@ from shapely.geometry import shape
 
 from .expressions import (
     EstnltkHeadline, EstnltkMark,
-    HistDate, HistSearchIndex, HistYear, Ukj
+    HistDate, HistSearchIndex, HistYear, Ukj,
+    # Haystack, RegexCount, RegexMark, RegexMatch, Headline, HeadlineRank
 )
 from .nlp import (
     lemmatize_query, 
     lemma_map, 
     # lemmatized_text
 )
+
+
+
+
+
+#: Regex-päringu maksimaalne kestus (ms). Kaitse katastroofilise
+#: tagasiliikumise ('(a+)+b' tüüpi mustrid) vastu.
+REGEX_TIMEOUT_MS = 5000
 
 KUUD = (
     (1, 'jaanuar'),
@@ -98,6 +111,7 @@ PATTERN_VIIDE = settings.KROONIKA['PATTERN_VIIDE']
 PREDECESSOR_DESCENDANT_NAMES = settings.KROONIKA['PREDECESSOR_DESCENDANT_NAMES']
 CALENDAR_SYSTEM_DEFAULT = settings.KROONIKA['CALENDAR_SYSTEM_DEFAULT']
 NLP_CONFIG = "simple"
+
 
 def get_calendarstatus(request) -> str:
     """
@@ -123,6 +137,9 @@ def get_filtered_queryset_for_user(
     request, 
     queryset
 ):
+    """
+    tagasta kasutajaõigustest lähtuv andmesett
+    """
     user_is_staff = (
         request and 
         request.user.is_authenticated and 
@@ -150,54 +167,6 @@ def get_filtered_queryset_for_user(
             model_ids = reduce(or_, [artikliga, viitega, viiteta_artiklita])
             queryset = queryset.filter(id__in=model_ids)
     return queryset
-
-# def add_extra_fields_to_queryset(
-#     request, 
-#     queryset
-# ):
-#     """
-#     Arvuta abiväljad vastavalt kasutaja kalendrieelistusele
-#     # dob: day of begin|birth
-#     # doe: day of end
-#     # yob: year of begin|birth
-#     # yoe: year of end
-#     """
-    
-#     # kalendrisüsteemi valik
-#     calendar_system = get_calendarstatus(request)
-    
-#     if calendar_system == 'ukj':  # ukj
-#         queryset = queryset.annotate(
-#             dob=Case(
-#                 When(hist_date__gt=date(1918, 1, 31), then=F('hist_date')),
-#                 When(hist_date__gt=date(1900, 2, 28), then=F('hist_date') + timedelta(days=13)),
-#                 When(hist_date__gt=date(1800, 2, 28), then=F('hist_date') + timedelta(days=12)),
-#                 When(hist_date__gt=date(1700, 2, 28), then=F('hist_date') + timedelta(days=11)),
-#                 When(hist_date__gt=date(1582, 10, 5), then=F('hist_date') + timedelta(days=10)),
-#                 default=F('hist_date'),
-#                 output_field=DateField()
-#             ),
-#             doe=Case(
-#                 When(hist_enddate__gt=date(1918, 1, 31), then=F('hist_enddate')),
-#                 When(hist_enddate__gt=date(1900, 2, 28), then=F('hist_enddate') + timedelta(days=13)),
-#                 When(hist_enddate__gt=date(1800, 2, 28), then=F('hist_enddate') + timedelta(days=12)),
-#                 When(hist_enddate__gt=date(1700, 2, 28), then=F('hist_enddate') + timedelta(days=11)),
-#                 When(hist_enddate__gt=date(1582, 10, 5), then=F('hist_enddate') + timedelta(days=10)),
-#                 default=F('hist_enddate'),
-#                 output_field=DateField()
-#             )
-#         )
-#     else:  # vkj
-#         queryset = queryset.annotate(
-#             dob=F('hist_date'),
-#             doe=F('hist_enddate')
-#         )
-#     queryset = queryset.annotate(
-#         # dobm=Coalesce('dob__month', 'hist_month', 0, output_field=IntegerField()),
-#         yob=Coalesce('dob__year', 'hist_year', 0, output_field=IntegerField()),
-#         yoe=Coalesce('doe__year', 'hist_endyear', 0, output_field=IntegerField()),
-#     )
-#     return queryset
 
 def add_extra_fields_to_queryset(request, queryset):
     """
@@ -243,35 +212,6 @@ class DaatumitegaManager(models.Manager):
             request, 
             super().get_queryset() # default queryset from model
         )
-
-        # # Kontrollime kas kasutaja on autenditud ja admin
-        # user_is_staff = (
-        #     request and 
-        #     request.user.is_authenticated and 
-        #     request.user.is_staff
-        # )
-        # # Filtreerime kasutaja järgi
-        # if queryset.model is Artikkel:
-        #     if user_is_staff:
-        #         pass
-        #     else:
-        #         queryset = queryset.filter(kroonika__isnull=True)
-        # else:
-        #     # Kui andmebaas on Isik, Organisatsioon, Objekt
-        #     if not user_is_staff:
-        #         artikkel_qs = Artikkel.objects.daatumitega(request)
-        #         artikliga = queryset. \
-        #             filter(artikkel__in=artikkel_qs). \
-        #             values_list('id', flat=True)
-        #         viitega = queryset. \
-        #             filter(viited__isnull=False). \
-        #             values_list('id', flat=True)
-        #         viiteta_artiklita = queryset. \
-        #             filter(viited__isnull=True, artikkel__isnull=True). \
-        #             values_list('id', flat=True)
-        #         model_ids = reduce(or_, [artikliga, viitega, viiteta_artiklita])
-        #         queryset = queryset.filter(id__in=model_ids)
-        
         queryset = add_extra_fields_to_queryset(
             request, 
             queryset
@@ -384,92 +324,194 @@ class DaatumitegaManager(models.Manager):
         sel_aastal = initial_qs.filter(id__in=model_ids).order_by(ExtractDay('dob'))
         return sel_aastal
 
-    # @staticmethod
-    # def _tsquery(user_input, *, mode="and", prefix=True):
-    #     lemmas = lemmatize_query(user_input)
-    #     if not lemmas:
-    #         return None
-    #     if mode == "phrase":
-    #         return SearchQuery(" <-> ".join(lemmas), search_type="raw", config=NLP_CONFIG)
-    #     op = " & " if mode == "and" else " | "
-    #     terms = [f"{l}:*" if prefix else l for l in lemmas]
-    #     return SearchQuery(op.join(terms), search_type="raw", config=NLP_CONFIG)
 
-    # """
-    # page = Artikkel.objects.search("koer linnas")[:20]
+"""
+Lisandused wiki/models.py faili: ArtikkelQuerySet regex-otsing.
 
-    # # detail view: mark EVERY matching fragment in the whole document
-    # doc = Artikkel.objects.filter(pk=pk).highlight(q, mark_all_matches=True)[0]
+Kasutus vaates:
+    qs   = Artikkel.estnltk.regex_search(muster, request=request)
+    page = Paginator(qs, 25).get_page(nr)          # ALLES SIIS märgistame
+    read = (Artikkel.estnltk.with_haystack(request)
+            .filter(pk__in=[o.pk for o in page])
+            .regex_mark(muster))
+"""
 
-    # # phrase mode marks the whole inflected phrase as one <mark>
-    # Artikkel.objects.highlight(q, mode="phrase")[:20]
-    # """
+
+def validate_regex(pattern: str) -> None:
+    """
+    Kontrolli mustrit ANDMEBAASIS, mitte Pythoni re-moodulis.
+
+    Pythoni re ja PostgreSQL ARE süntaks erinevad (nt \\b vs \\y), seega
+    ainus usaldusväärne kontroll on sama mootoriga, mis päringut teeb.
+
+    :raises ValidationError: kui muster on vigane või sobib tühja stringiga
+    """
+    if not pattern:
+        raise ValidationError("Otsingumuster on tühi.")
+    with connection.cursor() as cur:
+        cur.execute("SELECT wiki_regex_valid(%s), wiki_regex_empty(%s)",
+                    [pattern, pattern])
+        kehtiv, tyhi = cur.fetchone()
+    if not kehtiv:
+        raise ValidationError(
+            "Vigane regulaaravaldis. NB! PostgreSQL kasutab POSIX ARE "
+            "süntaksit: sõnapiir on \\y (mitte \\b)."
+        )
+    if tyhi:
+        raise ValidationError(
+            "Muster sobib tühja tekstiga (nt '.*' või 'a?') - täpsusta otsingut."
+        )
+
+
+@contextmanager
+def regex_timeout(ms: int = REGEX_TIMEOUT_MS):
+    """Piira ühe regex-päringu kestust (vajab avatud transaktsiooni)."""
+    with connection.cursor() as cur:
+        cur.execute("SET LOCAL statement_timeout = %s", [ms])
+        yield
+
+
+class ArtikkelRegexMixin:
+    """Lisameetodid ArtikkelQuerySet klassi."""
+
+    # ------------------------------------------------------------- otsing
+
+    def with_haystack(self, request=None):
+        """Annoteeri dob/yob (kalendrivalik) ja ühendatud otsinguväli."""
+        from .models import add_extra_fields_to_queryset, get_filtered_queryset_for_user
+
+        qs = get_filtered_queryset_for_user(request, self)
+        qs = add_extra_fields_to_queryset(request, qs)     # dob, doe, yob, yoe
+        return qs.annotate(haystack=Haystack(F("yob"), F("kirjeldus")))
+
+    def regex_search(
+        self,
+        pattern,
+        *,
+        case_sensitive=False,
+        request=None,
+        validate=True,
+        order_by_hits=False,
+    ):
+        """
+        Otsi regulaaravaldisega korraga aastast (yob) ja tekstist (kirjeldus).
+
+        Näiteid:
+            r'koolimaja'                   - lihtne sõnaotsing
+            r'\\y19[0-2][0-9]\\y'            - aastaarv 1900-1929 (ka tekstist)
+            r'^192[0-9]\\n.*raudtee'        - aasta JA tekst korraga
+            r'(vabriku|tehase)\\s+t[öo]ö'   - alternatiivid
+
+        :param pattern: POSIX ARE muster
+        :param case_sensitive: True -> operaator ~, muidu ~*
+        :param request: kalendrivaliku ja kasutajaõiguste jaoks
+        :param order_by_hits: järjesta vastete arvu järgi (aeglasem)
+        """
+        if validate:
+            validate_regex(pattern)
+
+        qs = self.with_haystack(request).filter(
+            RegexMatch(F("haystack"), pattern, case_sensitive=case_sensitive)
+        )
+        if order_by_hits:
+            qs = qs.annotate(
+                hits=RegexCount(F("haystack"), pattern,
+                                flags="g" if case_sensitive else "gi")
+            ).order_by("-hits", "hist_searchdate")
+        return qs
+
+    # -------------------------------------------------------- märgistamine
+
+    def regex_mark(
+        self,
+        pattern,
+        *,
+        case_sensitive=False,
+        open_tag="<mark>",
+        close_tag="</mark>",
+    ):
+        """
+        Märgista vasted nii kirjelduses kui aastaarvus.
+
+        NB! Rakenda AINULT lehele (pärast paginaatorit) - märgistamine
+        käib reahaaval ega kasuta indeksit.
+
+        Lisab väljad:
+            kirjeldus_marked - HTML, juba varjestatud (mallis |safe)
+            yob_marked       - HTML aastaarvuga
+            hits             - vastete arv kirjelduses
+        """
+        flags = "g" if case_sensitive else "gi"
+        return self.annotate(
+            kirjeldus_marked=RegexMark(
+                F("kirjeldus"), pattern, flags=flags,
+                open_tag=open_tag, close_tag=close_tag,
+            ),
+            yob_marked=RegexMark(
+                Cast(F("yob"), TextField()), pattern, flags=flags,
+                open_tag=open_tag, close_tag=close_tag,
+            ),
+            hits=RegexCount(F("kirjeldus"), pattern, flags=flags),
+        )
+
+
+# """
+# QuerySet-meetodid wiki_headline() kasutamiseks.
+
+# Lisanduvad olemasolevale ArtikkelQuerySet-ile (kus juba on
+# with_haystack(), regex_search(), regex_mark()).
+# """
+
+# class HeadlineQuerySetMixin:
     
-    # def search(self, user_input, *, mode="and"):
-    #     model_name = self.model.__name__
-    #     if model_name != "Artikkel":
-    #         return self.none()
-    #     q = self._tsquery(user_input, mode=mode)
-    #     if q is None:
-    #         return self.none()
-    #     return (
-    #         self.annotate(
-    #             rank=SearchRank(
-    #                 F("search_vector"), 
-    #                 q, 
-    #                 normalization=Value(32)
-    #             ),
-    #             headline=EstnltkHeadline(
-    #                 F("kirjeldus"), F("kirjeldus_lemma_map"),
-    #                 Value(list(lemmatize_query(user_input)), output_field=ArrayField(TextField())),
-    #                 Value(6),
-    #             )
-    #         )
-    #         .filter(Q(search_vector=q) | Q(kirjeldus__icontains=user_input))
-    #         .order_by("-rank")
-    #     )
+#     """Lisameetodid ArtikkelQuerySet klassi."""
 
-    # def mark(self, user_input, *, prefix=True, gap=1):
-    #     q = lemmatize_query(user_input)
-    #     if not q:
-    #         return self
-    #     return self.annotate(
-    #         kirjeldus_marked=EstnltkMark(F("kirjeldus"), F("kirjeldus_lemma_map"), q, gap=gap, prefix=prefix),
-    #         # title_marked=EstnltkMark(F("title"), F("title_lemma_map"), q, gap=gap, prefix=prefix),
-    #     )
+#     def regex_headline(self, pattern, *, radius=60, fragments=3,
+#                        case_sensitive=False, field="kirjeldus",
+#                        open_tag="<mark>", close_tag="</mark>", ellipsis="…"):
+#         """
+#         Lisa `headline` - lühike kontekstiväljavõte märgistatud vastetega.
 
-    # # ---- highlighting happens on the PAGE only, never on the whole result set ----
-    # def highlight(
-    #     self, 
-    #     user_input, *, 
-    #     mode="or", 
-    #     prefix=True, 
-    #     fields=(
-    #         "kirjeldus", 
-    #     ),
-    #     radius=6, 
-    #     max_fragments=3, 
-    #     mark_all_matches=False
-    # ):
-    #     """
-    #     Returns a *list* of objects with .headline_<field> attributes.
-    #     mark_all_matches=True -> every matching lemma in the full text is marked.
-    #     """
-    #     q_lemmas = lemmatize_query(user_input)
-    #     objs = list(self.search(user_input, mode=mode))
-    #     for obj in objs:
-    #         for f in fields:
-    #             text  = getattr(obj, f) or ""
-    #             lmap  = getattr(obj, f"{f}_lemma_map", None) or []
-    #             spans = match_spans(lmap, q_lemmas, mode=mode, prefix=prefix)
-    #             setattr(obj, f"headline_{f}", make_headline(
-    #                 text, spans, radius=radius,
-    #                 max_fragments=None if mark_all_matches else max_fragments))
-    #             setattr(obj, f"hits_{f}", len(spans))
-    #     return objs
+#         Erinevalt regex_mark()-ist ei tagastata kogu kirjeldust, vaid
+#         ainult vaste ümbrus. Nimekirjavaates hoiab see päringu vastuse
+#         väikesena ka siis, kui artikkel on mitu lehekülge pikk.
+#         """
+#         validate_regex(pattern)
+#         flags = "g" if case_sensitive else "gi"
+#         return self.annotate(
+#             headline=Headline(
+#                 F(field), pattern, flags=flags,
+#                 radius=radius, fragments=fragments,
+#                 open_tag=open_tag, close_tag=close_tag, ellipsis=ellipsis,
+#             )
+#         )
+
+#     def regex_headline_haystack(self, pattern, request=None, **kwargs):
+#         """
+#         Väljavõte kogu heinakuhjast (aasta + kirjeldus), mitte ainult
+#         kirjeldusest - nii leiab ka `^1925\n`-tüüpi mustri konteksti.
+
+#         Nõuab, et with_haystack() oleks eelnevalt rakendatud, või annab
+#         `request`-i, mille põhjal see ise lisatakse.
+#         """
+#         qs = self if request is None else self.with_haystack(request)
+#         return qs.regex_headline(pattern, field="haystack", **kwargs)
+
+#     def order_by_relevance(self, pattern, *, case_sensitive=False,
+#                            field="kirjeldus"):
+#         """Järjesta asjakohasuse järgi (kahanevalt), lisades `rank` välja."""
+#         validate_regex(pattern)
+#         flags = "g" if case_sensitive else "gi"
+#         return self.annotate(
+#             rank=HeadlineRank(F(field), pattern, flags=flags)
+#         ).order_by("-rank", "-search_index")
 
 
-class ArtikkelQuerySet(models.QuerySet):
+class ArtikkelQuerySet(
+    models.QuerySet,
+    ArtikkelRegexMixin,
+    # HeadlineQuerySetMixin
+):
 
     @staticmethod
     def _tsquery(user_input, *, mode="and", prefix=True):
@@ -505,46 +547,9 @@ class ArtikkelQuerySet(models.QuerySet):
         )
         return (
             queryset
-            # annotate(
-            #     rank=SearchRank(
-            #         F("search_vector"), 
-            #         q, 
-            #         normalization=Value(32)
-            #     )
-            # )
-            # .filter(Q(search_vector=q) | Q(kirjeldus__icontains=user_input))
             .filter(search_vector=q)
             .order_by("hist_searchdate")
         )
-
-    # ---- highlighting happens on the PAGE only, never on the whole result set ----
-    # def highlight(
-    #     self, 
-    #     user_input, 
-    #     *, 
-    #     mode="or", 
-    #     prefix=True, 
-    #     fields=("kirjeldus"),
-    #     radius=6, 
-    #     max_fragments=3, 
-    #     mark_all_matches=False
-    # ):
-    #     """
-    #     Returns a *list* of objects with .headline_<field> attributes.
-    #     mark_all_matches=True -> every matching lemma in the full text is marked.
-    #     """
-    #     q_lemmas = lemmatize_query(user_input)
-    #     objs = list(self)
-    #     for obj in objs:
-    #         for f in fields:
-    #             text  = getattr(obj, f) or ""
-    #             lmap  = getattr(obj, f"{f}_lemma_map", None) or []
-    #             spans = match_spans(lmap, q_lemmas, mode=mode, prefix=prefix)
-    #             setattr(obj, f"headline_{f}", make_headline(
-    #                 text, spans, radius=radius,
-    #                 max_fragments=None if mark_all_matches else max_fragments))
-    #             setattr(obj, f"hits_{f}", len(spans))
-    #     return objs
 
     def mark(
         self, 

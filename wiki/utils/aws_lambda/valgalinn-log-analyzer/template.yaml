@@ -1,0 +1,84 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Hourly nginx access-log analytics for valgalinn.access.log (HTML + JSON reports to S3)
+
+Parameters:
+  SrcBucket:   { Type: String, Description: Bucket containing the nginx logs }
+  SrcPrefix:   { Type: String, Default: "nginx/" }
+  LogBasename: { Type: String, Default: "valgalinn.access.log" }
+  DstBucket:   { Type: String, Description: Bucket for reports (may equal SrcBucket) }
+  DstPrefix:   { Type: String, Default: "reports/valgalinn/" }
+  SiteName:    { Type: String, Default: "valgalinn.ee" }
+  BucketMinutes:
+    Type: String
+    Default: "5"
+    AllowedValues: ["1", "5", "10", "15", "30", "60"]
+    Description: Fine-grained time bucket size in minutes
+
+Resources:
+  LogAnalyticsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: valgalinn-nginx-log-analytics
+      Runtime: python3.12
+      Handler: lambda_function.lambda_handler
+      CodeUri: ./
+      MemorySize: 1024          # raise to 2048 for >2 GB/day logs (more CPU = faster regex)
+      Timeout: 600
+      Architectures: [arm64]
+      EphemeralStorage: { Size: 512 }
+      Environment:
+        Variables:
+          SRC_BUCKET: !Ref SrcBucket
+          SRC_PREFIX: !Ref SrcPrefix
+          LOG_BASENAME: !Ref LogBasename
+          DST_BUCKET: !Ref DstBucket
+          DST_PREFIX: !Ref DstPrefix
+          SITE_NAME: !Ref SiteName
+          WINDOW_HOURS: "24"
+          BUCKET_MINUTES: !Ref BucketMinutes
+          TOP_N: "20"
+          LOG_LEVEL: INFO
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: [s3:GetObject, s3:ListBucket]
+              Resource:
+                - !Sub "arn:aws:s3:::${SrcBucket}"
+                - !Sub "arn:aws:s3:::${SrcBucket}/*"
+            - Effect: Allow
+              Action: [s3:PutObject]
+              Resource: !Sub "arn:aws:s3:::${DstBucket}/${DstPrefix}*"
+      Events:
+        Hourly:
+          Type: Schedule
+          Properties:
+            Schedule: cron(5 * * * ? *)     # 5 min past every hour
+            Name: valgalinn-log-analytics-hourly
+            Description: Run nginx log analysis every hour
+
+  LogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${LogAnalyticsFunction}"
+      RetentionInDays: 30
+
+  FailureAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: valgalinn-log-analytics-errors
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions: [{ Name: FunctionName, Value: !Ref LogAnalyticsFunction }]
+      Statistic: Sum
+      Period: 3600
+      EvaluationPeriods: 1
+      Threshold: 0
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+
+Outputs:
+  FunctionArn: { Value: !GetAtt LogAnalyticsFunction.Arn }
+  LatestHtml:  { Value: !Sub "s3://${DstBucket}/${DstPrefix}latest.html" }
+  LatestJson:  { Value: !Sub "s3://${DstBucket}/${DstPrefix}latest.json" }
+  LatestFine:  { Value: !Sub "s3://${DstBucket}/${DstPrefix}latest-per_${BucketMinutes}min.json" }

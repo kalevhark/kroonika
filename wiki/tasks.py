@@ -12,7 +12,7 @@ from pathlib import Path
 
 import django
 from django.conf import settings
-import requests
+# import requests
 
 if __name__ == "__main__":
     import os
@@ -26,7 +26,7 @@ else:
 
 from django.contrib.auth.models import AnonymousUser, User
 from django.contrib.sessions.middleware import SessionMiddleware
-from django.core.mail import send_mail
+# from django.core.mail import send_mail
 from django.test import Client, RequestFactory
 
 try:
@@ -37,22 +37,22 @@ except: # kui käivitatakse lokaalselt
     from views import algus
 
 # kontrollime kas veebiserver annab korrektse vawtuse
-def test_status_200():
-    response = requests.head('https://valgalinn.ee')
-    if response.status_code != 200:
-        subject = f'Status = {response.status_code} from valgalinn.ee {datetime.now().strftime("%d.%m.%Y %H:%M:%S")}'
-        message = f'Status = {response.status_code}'
-        from_email, to = (
-            f'{settings.KROONIKA["TITLE"]} <{settings.DEFAULT_FROM_EMAIL}>',
-            f'{settings.KROONIKA["ADMINEMAIL"]}',
-        )
-        send_mail(
-            subject,
-            message,
-            from_email,
-            [to],
-            fail_silently=False,
-        )
+# def test_status_200():
+#     response = requests.head('https://valgalinn.ee')
+#     if response.status_code != 200:
+#         subject = f'Status = {response.status_code} from valgalinn.ee {datetime.now().strftime("%d.%m.%Y %H:%M:%S")}'
+#         message = f'Status = {response.status_code}'
+#         from_email, to = (
+#             f'{settings.KROONIKA["TITLE"]} <{settings.DEFAULT_FROM_EMAIL}>',
+#             f'{settings.KROONIKA["ADMINEMAIL"]}',
+#         )
+#         send_mail(
+#             subject,
+#             message,
+#             from_email,
+#             [to],
+#             fail_silently=False,
+#         )
 
 # initsieerime avakuva salvestamise cache
 def get_algus():
@@ -70,4 +70,4 @@ if __name__ == '__main__':
     get_algus()
     if now.minute % 10 == 0: # iga 10 minuti j2rel
         shp_util.kaardiobjektid2geojson()
-        test_status_200()
+        # test_status_200()

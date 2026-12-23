@@ -73,11 +73,39 @@ def get_aws_log_data(
         )
     return monitoring_data
 
+import re
+import subprocess
+EST_TZ = ZoneInfo("Europe/Tallinn")
 def get_aws_restarts_data(
-    request: HttpRequest = None
+    request: HttpRequest = None,
+    hours: int = 24
 ) -> list:
-    r = redis.Redis(host='localhost', port=6379, decode_responses=True)
-    report = 'restarts_from_journal'
-    data = json.loads(r.get(report))
-    data.sort(reverse=True)
-    return data
+    # r = redis.Redis(host='localhost', port=6379, decode_responses=True)
+    # report = 'restarts_from_journal'
+    # data = json.loads(r.get(report))
+    # data.sort(reverse=True)
+    # return data
+    now = datetime.datetime.now(EST_TZ)
+    try:
+        # --list-boots shows all boots; --no-pager prevents the UI hang
+        cmd = ['journalctl', '--list-boots', '--no-pager']
+        output = subprocess.check_output(cmd, text=True)
+        
+        lines = output.strip().split('\n')
+        restarts = []
+        for line in lines:        
+            # Example line format:
+            # 0 8c2b53... Mon 2023-10-23 14:05:00 UTC—Mon 2023-10-23 15:00:00 UTC
+            
+            # Regex to find the first timestamp in the line
+            match = re.search(r'\w{3} (\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} \w+)', line)
+            
+            if match:
+                dt_str = match.group(1)[:19]
+                dt_aware = datetime.datetime.strptime(dt_str, '%Y-%m-%d %H:%M:%S').astimezone(tz=EST_TZ)
+                if now - dt_aware < datetime.timedelta(hours=hours):
+                    restarts.append(dt_aware.isoformat())
+                    # restarts.append(dt.datetime.strptime(dt_str, '%Y-%m-%d %H:%M:%S').timestamp() * 1000)
+        return restarts.sort(reverse=True)
+    except Exception as e:
+        return [f'Last restart status: error {e}']

@@ -375,6 +375,36 @@ def info(request):
         context,
     )
 
+import boto3
+#
+# Andmed serveri logidest
+#
+def logi(request):
+    # Create S3 client
+    s3 = boto3.client(
+        "s3",
+        # aws_access_key_id=os.getenv("ac_key"),
+        # aws_secret_access_key=os.getenv("sac_key"),
+    )
+    # Store bucket name
+    bucket_name = "valgalinn-logs"
+
+    # Store contents of bucket
+    objects_list = s3.list_objects_v2(Bucket=bucket_name).get("Contents")
+
+    response = []
+    # Iterate over every object in bucket
+    for obj in objects_list:
+        #  Store object name
+        obj_name = obj["Key"]
+        # Read an object from the bucket
+        # response = s3.get_object(Bucket=bucket_name, Key=obj_name)
+        # Read the object’s content as text
+        # object_content = response["Body"].read().decode("utf-8")
+        # Print all the contents
+        response.append(f"Contents of {obj_name}\n--------------")
+        # print(object_content, end="\n\n")
+    return HttpResponse("; ".join(response), content_type="text/plain")
 
 #
 # Avalehekülje otsing

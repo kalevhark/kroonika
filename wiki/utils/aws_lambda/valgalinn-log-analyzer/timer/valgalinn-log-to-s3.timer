@@ -1,0 +1,24 @@
+[Unit]
+Description=Ship nginx access log (valgalinn) to S3 every 10 minutes
+Documentation=man:systemd.timer(5)
+
+[Timer]
+Unit=valgalinn-log-to-s3.service
+
+# Every 10 minutes on the wall clock: :00 :10 :20 :30 :40 :50
+OnCalendar=*:0/10
+
+# Also run ~2 min after boot so a reboot does not leave a gap
+OnBootSec=2min
+
+# Jitter: avoids all hosts hitting the S3 API in the same second
+RandomizedDelaySec=45
+
+# Keep the cadence tight despite the jitter
+AccuracySec=10s
+
+# If the machine was powered off over a scheduled run, catch up once on boot
+Persistent=true
+
+[Install]
+WantedBy=timers.target

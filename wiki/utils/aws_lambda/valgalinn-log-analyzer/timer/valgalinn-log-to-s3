@@ -1,0 +1,23 @@
+# /etc/default/valgalinn-log-to-s3
+# Configuration for the log shipper (sourced by the script, read by the service unit)
+
+# Source log file on this host
+LOG_FILE=/home/ec2-user/django/kroonika/logs/valgalinn.access.log
+
+# Destination — MUST match the Lambda's SRC_BUCKET / SRC_PREFIX
+S3_BUCKET=valgalinn-logs
+S3_PREFIX=nginx/
+
+# incremental = upload only new bytes as gzipped chunks (recommended)
+# full        = upload the whole log file on every run
+MODE=incremental
+
+SSE=AES256
+STORAGE_CLASS=STANDARD
+STATE_DIR=/var/lib/valgalinn-log-to-s3
+
+AWS_BIN=/usr/bin/aws
+AWS_DEFAULT_REGION=eu-west-1
+# Prefer an IAM instance role. Only if that is impossible:
+# AWS_SHARED_CREDENTIALS_FILE=/etc/valgalinn/aws-credentials
+# AWS_PROFILE=logship

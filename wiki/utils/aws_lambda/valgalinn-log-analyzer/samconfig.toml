@@ -1,0 +1,29 @@
+# samconfig.toml — removes --guided prompts and the slow defaults.
+# Usage:  sam deploy            (uses [default.deploy])
+#         sam deploy --config-env prod
+version = 0.1
+
+[default.global.parameters]
+stack_name = "valgalinn-log-analytics"
+region     = "eu-west-1"
+
+[default.build.parameters]
+# Never use containers: the function is pure stdlib, Docker only burns CPU and minutes.
+use_container = false
+cached        = true      # reuse unchanged build artifacts
+parallel      = true      # build functions concurrently
+
+[default.package.parameters]
+resolve_s3 = true
+
+[default.deploy.parameters]
+capabilities        = "CAPABILITY_IAM"
+confirm_changeset   = false     # no interactive wait
+resolve_s3          = true      # managed artifact bucket, no manual setup
+fail_on_empty_changeset = false # "no changes" is success, not an error
+disable_rollback    = false
+parameter_overrides = "SrcBucket=valgalinn-logs SrcPrefix=nginx/ DstBucket=valgalinn-logs DstPrefix=reports/valgalinn/ BucketMinutes=5 SiteName=valgalinn.ee"
+
+[default.sync.parameters]
+watch  = false
+code   = true

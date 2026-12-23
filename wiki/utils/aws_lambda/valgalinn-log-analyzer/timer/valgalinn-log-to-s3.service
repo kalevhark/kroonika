@@ -1,0 +1,19 @@
+# valgalinn-log-to-s3.service — MINIMAL variant (no hardening).
+# Use this to confirm the script itself works, then re-add hardening one block
+# at a time to find the offending directive.
+
+[Unit]
+Description=Ship nginx access log (valgalinn) to S3 (minimal, debug)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=-/etc/default/valgalinn-log-to-s3
+ExecStart=/home/ec2-user/bin/valgalinn-log-to-s3.sh
+User=ec2-user
+StateDirectory=valgalinn-log-to-s3
+TimeoutStartSec=600
+
+[Install]
+WantedBy=multi-user.target

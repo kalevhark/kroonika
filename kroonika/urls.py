@@ -42,11 +42,12 @@ urlpatterns = [
     path('', views.algus, name='algus'),
     path('maintenance/', views.maintenance, name='maintenance'),
     path('info/', views.info, name='info'),
+    path('logi/', views.logi, name='logi'),
     # path('accounts/', include('django.contrib.auth.urls')),
     path('accounts/', include('allauth.urls')), # django-allauth
     path('ajax_select/', include(ajax_select_urls)),
-    path('api-auth/', include('rest_framework.urls', namespace='rest_framework')),
 	path('api/', include(router.urls)),
+    path('api-auth/', include('rest_framework.urls', namespace='rest_framework')),
     path('blog/', include('blog.urls'), name='blog'),
     path('kiri/', include('kiri.urls'), name='kiri'),
     path('ilm/', include('ilm.urls'), name='ilm'),

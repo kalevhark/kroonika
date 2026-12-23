@@ -28,7 +28,7 @@ from wiki.models import (
     add_extra_fields_to_queryset,
     get_calendarstatus,
 )
-from wiki.tests.support import (
+from wiki.tests.support_calendar_sql import (
     SHIFT_TABLE,
     as_date,
     boundary_rows,
