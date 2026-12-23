@@ -103,7 +103,7 @@ def get_aws_log_data(
     # Read an object from the bucket
     response = s3.get_object(
         Bucket=bucket_name, 
-        Key=f"reports/valgalinn/{reports["aws_compute_resource_usage"]}.json"
+        Key=f"reports/valgalinn/{reports[0]}.json"
     )
     # Read the object’s content as text
     object_content = response["Body"].read()
