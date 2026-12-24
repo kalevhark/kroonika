@@ -7,6 +7,7 @@ from pathlib import Path
 from statistics import mean
 import tempfile
 
+import boto3
 import django
 from django.conf import settings
 import pandas as pd
@@ -2304,11 +2305,25 @@ def forecasts_api(request):
 
 from ilm.utils import forecast_log_analyze
 def forecasts_quality(request):
-    path = settings.BASE_DIR
-    context = {
-        'data': forecast_log_analyze.main(path)
-    }
-    return render(request, 'ilm/forecasts_quality.html', context)
+    # path = settings.BASE_DIR
+    # context = {
+    #     'data': forecast_log_analyze.main(path)
+    # }
+    # return render(request, 'ilm/forecasts_quality.html', context)
+   
+    # Create S3 client
+    s3 = boto3.client(
+        "s3",
+    )
+    # Store bucket name
+    bucket_name = "valgalinn-logs"
+
+    # Read an object from the bucket
+    response = s3.get_object(Bucket=bucket_name, Key="reports/valgalinn/weather-forecast-quality.html")
+    # Read the object’s content as text
+    object_content = response["Body"].read().decode("utf-8")
+    return HttpResponse(object_content, content_type="text/html")
+
 
 
 def maxmin(request) -> HttpResponse:

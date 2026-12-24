@@ -551,13 +551,11 @@
       
       // console.log(raw)
 
-      // 2. parse + sort ascending ---------------------------------------------
+      // 2. optionally parse + sort ascending ---------------------------------------------
       // const times = raw
       //   .map(s => Date.parse(s))
       //   .filter(Number.isFinite)
       //   .sort((a, b) => a - b);
-
-      console.log(times);
 
       // 3. optionally group bursts (the API often has 2-5 restarts minutes apart)
       const groups = [];

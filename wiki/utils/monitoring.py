@@ -40,15 +40,13 @@ def load_cloudwatch(report: str) -> dict[int, float]:
         avg = point.get("Average")
         if ts is None or avg is None:
             continue
-        ts = float(ts)
-        # Timestamps are in milliseconds; normalise to whole seconds.
+        ts = int(ts)
         # epoch = int(round(ts / 1000.0)) if ts > 1e11 else int(round(ts))
-        epoch = int(ts)
         if report == "aws_cpucredit_balance":
             value = lambda x: x / AWS_CPUCREDIT_BALANCE_MAX * 100
         else:
             value = lambda x: x
-        out[epoch] = float(value(avg))
+        out[ts] = float(value(avg))
     return out
 
 
@@ -63,8 +61,9 @@ def load_traffic(report: str) -> dict[int, tuple[int, int, int]]:
         epoch = b.get("epoch")
         if epoch is None:  # fall back to parsing the ISO timestamp
             epoch = int(datetime.fromisoformat(b["ts"]).timestamp())
-        epoch = int(round(epoch * 1000.0))
-        out[int(epoch)] = (
+        # epoch in seconds -> timestamp in milliseconds
+        ts = int(round(epoch * 1000.0))
+        out[int(ts)] = (
             int(b.get("total", 0)),
             int(b.get("http_403", 0)),
             int(b.get("bots", 0)),

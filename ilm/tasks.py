@@ -890,5 +890,5 @@ if __name__ == '__main__':
         make_observations_log(path) # uus variant
         logging.info(f"Viimase täistunnimõõtmise logimine faili lõpetatud")
         # Moodustame uue ilmaennustuste kvaliteedi arvutuste faili
-        update_forecast_log_analyze()
+        # update_forecast_log_analyze()
         logging.info(f"Ilmaennustuste kvaliteedi arvutuste faili moodustamine lõpetatud")

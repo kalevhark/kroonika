@@ -271,7 +271,7 @@ def analyse(lines: Iterable[str], start: datetime, end: datetime) -> dict:
     ip_total, ip_200, ip_403, ip_429, ip_5xx = (Counter() for _ in range(5))
     n24_total, n24_403, n16_total, n16_403 = (Counter() for _ in range(4))
     bot_names, bot_ips = Counter(), Counter()
-    top_urls, top_403_urls, methods = Counter(), Counter(), Counter()
+    top_urls, top_403_urls, top_5xx_urls, methods = Counter(), Counter(), Counter(), Counter()
     ua_counter = Counter()
 
     parsed = skipped = out_of_window = 0
@@ -349,6 +349,7 @@ def analyse(lines: Iterable[str], start: datetime, end: datetime) -> dict:
         if 500 <= status < 600:
             per_hour["s5xx"][i] += 1
             ip_5xx[ip] += 1
+            top_5xx_urls[path] += 1
 
     per_hour["unique_ips"] = [len(s) for s in hour_ips]
 
@@ -462,6 +463,7 @@ def analyse(lines: Iterable[str], start: datetime, end: datetime) -> dict:
             "bot_agent": top(bot_names),
             "url": top(top_urls),
             "url_403": top(top_403_urls),
+            "url_5xx": top(top_5xx_urls),
             "user_agent": top(ua_counter),
             "method": [{"key": k, "count": v} for k, v in methods.most_common()],
         },
@@ -671,6 +673,7 @@ Genereeritud: <span class="mono">{escape(meta['generated_at'])}</span></p>
 <div class="grid2">
 {_table("Top URL-id", d['top']['url'], "Tee")}
 {_table("Top URL-id — HTTP 403", d['top']['url_403'], "Tee")}
+{_table("Top URL-id — HTTP 5xx", d['top']['url_5xx'], "Tee")}
 </div>
 
 <footer>Read: parsitud {meta['lines_parsed']:,} · akna välised {meta['lines_outside_window']:,} ·
