@@ -614,7 +614,7 @@ svg.fine text.tick{{fill:#8d9ab5;font-size:10px}}
 .legend b{{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px}}
 footer{{color:var(--mut);font-size:11px;margin-top:30px;border-top:1px solid var(--line);padding-top:12px}}
 </style></head><body><div class="wrap">
-<h1>Nginx access-log analüüs — {escape(meta['site'])}</h1>
+<h1>Nginx access-log analüüs — <a href="https://{escape(meta['site'])}/">{escape(meta['site'])}</a></h1>
 <p class="muted">Allikas: <span class="mono">{escape(meta['source'])}</span> ·
 Periood: <span class="mono">{escape(meta['window_start'])} → {escape(meta['window_end'])}</span> (UTC, {meta['window_hours']} h) ·
 Genereeritud: <span class="mono">{escape(meta['generated_at'])}</span></p>
@@ -711,22 +711,18 @@ def lambda_handler(event, context):
         ensure_ascii=False, separators=(",", ":")).encode("utf-8")
 
     # stamp = end.strftime("%Y/%m/%d/%H")
-    start_time = (
-        datetime.datetime.combine(now, datetime.time.min) - 
-        datetime.timedelta(hours=WINDOW_HOURS) # eelmise p2eva algusest
-    )
-    aws_compute_resource_usage = get_compute_resource_usage(start_time, now)
+    aws_compute_resource_usage = get_compute_resource_usage(start, now)
     aws_compute_resource_usage_payload = json.dumps(
         aws_compute_resource_usage,
         ensure_ascii=False, 
-        indent=2, 
+        indent=2,
         cls=DateTimeEncoder
     ).encode("utf-8")
-    aws_cpucredit_balance = get_cpucredit_balance(start_time, now)
+    aws_cpucredit_balance = get_cpucredit_balance(start, now)
     aws_cpucredit_balance_payload = json.dumps(
         aws_cpucredit_balance,
         ensure_ascii=False, 
-        indent=2, 
+        indent=2,
         cls=DateTimeEncoder
     ).encode("utf-8")
     keys = {
