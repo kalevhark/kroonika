@@ -2303,7 +2303,7 @@ def forecasts_api(request):
     forecast = utils.get_forecasts()
     return JsonResponse(forecast)
 
-from ilm.utils import forecast_log_analyze
+# from ilm.utils import forecast_log_analyze
 def forecasts_quality(request):
     # path = settings.BASE_DIR
     # context = {
@@ -2321,8 +2321,16 @@ def forecasts_quality(request):
     # Read an object from the bucket
     response = s3.get_object(Bucket=bucket_name, Key="reports/valgalinn/weather-forecast-quality.html")
     # Read the object’s content as text
-    object_content = response["Body"].read().decode("utf-8")
-    return HttpResponse(object_content, content_type="text/html")
+    content = response["Body"].read().decode("utf-8")
+    # return HttpResponse(content, content_type="text/html")
+    context = {
+        'content': content
+    }
+    return render(
+        request, 
+        'ilm/forecasts_quality.html', 
+        context
+    )
 
 
 
