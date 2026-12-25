@@ -812,7 +812,20 @@ def update_forecast_log_analyze():
     path = Path(__file__).resolve().parent.parent
     forecast_log_analyze.logs2bigdata(path)
 
-
+def cahce_frontpage():
+    """Iga 5 minuti j2rel tee ilm avalehe salvestus"""
+    # uuendame ilmateenistuse prognoosi
+    utils.ilmateenistus_forecast()
+    # teeme automaatse lehe laadimise
+    factory = RequestFactory()
+    # Create an instance of a GET request.
+    request = factory.get('/')
+    middleware = SessionMiddleware(lambda x: x)
+    middleware.process_request(request)
+    request.session.save()
+    request.user = AnonymousUser()
+    views.get_mixed_ilmateade(request)
+        
 if __name__ == '__main__':
     path = os.path.dirname(sys.argv[0])
     
@@ -846,49 +859,33 @@ if __name__ == '__main__':
         make_observations_log(path) # uus variant
 
         # Moodustame uue ilmaennustuste kvaliteedi arvutuste faili
-        update_forecast_log_analyze()
-
-    if now.minute % 5 == 0: # Iga 5 minuti j2rel teeme ilm avalehe salvestuse
-        # uuendame ilmateenistuse prognoosi
-        utils.ilmateenistus_forecast()
-        # teeme automaatse lehe laadimise
-        factory = RequestFactory()
-        # Create an instance of a GET request.
-        request = factory.get('/')
-        middleware = SessionMiddleware(lambda x: x)
-        middleware.process_request(request)
-        request.session.save()
-        request.user = AnonymousUser()
-        views.get_mixed_ilmateade(request)
-
-    # if now.hour == 2: # iga p2ev kell 2
-    #     # Kustutame duplikaatread
-    #     rows_deleted = delete_duplicate_observations(path, verbose)
-
-    if now.minute == 20: # iga tunni 20. minutil
-        logging.info(f"Alustame ilmaennustuste logi ja kvaliteedi arvutustega.")
-        # Kustutame duplikaatread
-        rows_deleted = delete_duplicate_observations(path, verbose)
-        logging.info(f"Duplikaatide kustutamine lõpetatud, kustutatud kirjeid: {rows_deleted}")
-        # Täiendame puudulikke kirjeid
-        rows_updated = update_uncomplete_observations(path, days=days, verbose=verbose)
-        logging.info(f"Uuendatud puudulikke kirjeid: {rows_updated}")
-        # TODO: probleem järgmisel real
-        rows_missing = update_missing_observations(path, days=days, verbose=verbose)
-        logging.info(f"Uuendatud puuduvaid kirjeid: {rows_missing}")
-        update_lasthours(path, verbose, hours=72)
-        logging.info(f"Viimase 72 tunni andmete kontroll ja uuendamine lõpetatud")
-
-        # Tabelid mahukate arvutuste jaoks
-        update_maxmin_rolling(path)
-        logging.info(f"Mahukate arvutuste tabelid uuendatud")
-        # Ilmaennustuste logi
-        update_forecast_logs(path, verbose)
-        logging.info(f"Ilmaennustuste logid uuendatud")
-
-        # Viimase täistunnimõõtmise logimine faili
-        make_observations_log(path) # uus variant
-        logging.info(f"Viimase täistunnimõõtmise logimine faili lõpetatud")
-        # Moodustame uue ilmaennustuste kvaliteedi arvutuste faili
         # update_forecast_log_analyze()
-        logging.info(f"Ilmaennustuste kvaliteedi arvutuste faili moodustamine lõpetatud")
+
+    cahce_frontpage()
+
+    logging.info(f"Alustame ilmaennustuste logi ja kvaliteedi arvutustega.")
+    # Kustutame duplikaatread
+    rows_deleted = delete_duplicate_observations(path, verbose)
+    logging.info(f"Duplikaatide kustutamine lõpetatud, kustutatud kirjeid: {rows_deleted}")
+    # Täiendame puudulikke kirjeid
+    rows_updated = update_uncomplete_observations(path, days=days, verbose=verbose)
+    logging.info(f"Uuendatud puudulikke kirjeid: {rows_updated}")
+    # TODO: probleem järgmisel real
+    rows_missing = update_missing_observations(path, days=days, verbose=verbose)
+    logging.info(f"Uuendatud puuduvaid kirjeid: {rows_missing}")
+    update_lasthours(path, verbose, hours=72)
+    logging.info(f"Viimase 72 tunni andmete kontroll ja uuendamine lõpetatud")
+
+    # Tabelid mahukate arvutuste jaoks
+    update_maxmin_rolling(path)
+    logging.info(f"Mahukate arvutuste tabelid uuendatud")
+    # Ilmaennustuste logi
+    update_forecast_logs(path, verbose)
+    logging.info(f"Ilmaennustuste logid uuendatud")
+
+    # Viimase täistunnimõõtmise logimine faili
+    make_observations_log(path) # uus variant
+    logging.info(f"Viimase täistunnimõõtmise logimine faili lõpetatud")
+    # Moodustame uue ilmaennustuste kvaliteedi arvutuste faili
+    # update_forecast_log_analyze()
+    logging.info(f"Ilmaennustuste kvaliteedi arvutuste faili moodustamine lõpetatud")

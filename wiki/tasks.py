@@ -36,24 +36,6 @@ except: # kui käivitatakse lokaalselt
     from utils import shp_util
     from views import algus
 
-# kontrollime kas veebiserver annab korrektse vawtuse
-# def test_status_200():
-#     response = requests.head('https://valgalinn.ee')
-#     if response.status_code != 200:
-#         subject = f'Status = {response.status_code} from valgalinn.ee {datetime.now().strftime("%d.%m.%Y %H:%M:%S")}'
-#         message = f'Status = {response.status_code}'
-#         from_email, to = (
-#             f'{settings.KROONIKA["TITLE"]} <{settings.DEFAULT_FROM_EMAIL}>',
-#             f'{settings.KROONIKA["ADMINEMAIL"]}',
-#         )
-#         send_mail(
-#             subject,
-#             message,
-#             from_email,
-#             [to],
-#             fail_silently=False,
-#         )
-
 # initsieerime avakuva salvestamise cache
 def get_algus():
     factory = RequestFactory()
@@ -68,6 +50,4 @@ def get_algus():
 if __name__ == '__main__':
     now = datetime.now()
     get_algus()
-    if now.minute % 10 == 0: # iga 10 minuti j2rel
-        shp_util.kaardiobjektid2geojson()
-        # test_status_200()
+    shp_util.kaardiobjektid2geojson()
