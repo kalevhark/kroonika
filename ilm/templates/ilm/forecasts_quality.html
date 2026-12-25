@@ -32,7 +32,7 @@
 
 {% block javascript %}
 <script>
-  (function () {
+  (document).ready((function () {
     var rows = Array.prototype.slice.call(document.querySelectorAll('#daily tbody tr'));
     var y = document.getElementById('fYear'), m = document.getElementById('fMonth'),
         d = document.getElementById('fDay'), t = document.getElementById('fText'),
