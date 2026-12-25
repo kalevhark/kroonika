@@ -49,7 +49,7 @@
         if (ok) shown++;
       });
       c.textContent = shown + ' / ' + rows.length + ' päeva';
-    }
+    };
     [y, m, d].forEach(function (el) { el.addEventListener('change', apply); });
     t.addEventListener('input', apply);
     document.getElementById('fReset').addEventListener('click', function () {
