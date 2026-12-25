@@ -552,92 +552,33 @@ def render_html(report):
                          for m in range(1, 13))
     day_opts = "".join(f'<option value="{d:02d}">{d:02d}</option>' for d in range(1, 32))
     tz = meta["timezone_abbr"]
-    return f"""<!DOCTYPE html>
-<html lang="et"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ilmaprognooside kvaliteet &ndash; Valga</title>
-<style>
- :root {{ --bg:#f6f7f9; --fg:#1d2733; --line:#d7dde5; }}
- body {{ font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif; margin:0;
-        background:var(--bg); color:var(--fg); }}
- header {{ background:#143d5e; color:#fff; padding:18px 24px; }}
- header h1 {{ margin:0; font-size:20px; }}
- header p {{ margin:4px 0 0; font-size:13px; opacity:.85; }}
- main {{ padding:20px 24px 60px; max-width:1200px; }}
- h2 {{ font-size:16px; margin:28px 0 8px; }}
- table.grid {{ border-collapse:collapse; background:#fff; font-size:13px;
-              box-shadow:0 1px 2px rgba(0,0,0,.08); }}
- table.grid th, table.grid td {{ border:1px solid var(--line); padding:4px 8px;
-              text-align:right; white-space:nowrap; }}
- table.grid th {{ background:#eef2f6; font-weight:600; text-align:center; }}
- td.key, td.period {{ text-align:left; font-weight:600; }}
- td.score {{ font-variant-numeric:tabular-nums; }}
- .s90 {{ background:#d8f3dc; }} .s75 {{ background:#f2f7cf; }}
- .s50 {{ background:#fde8cd; }} .s0 {{ background:#f8d2d2; }}
- .na  {{ background:#f4f4f4; color:#999; }}
- .filters {{ margin:10px 0; font-size:13px; }}
- .filters select, .filters input {{ padding:4px 6px; margin-right:6px;
-              border:1px solid var(--line); border-radius:4px; }}
- .legend {{ font-size:12px; color:#52606d; margin-top:6px; line-height:1.5; }}
- .wrap {{ overflow-x:auto; }}
-</style></head><body>
-<header>
+    return f"""<main>
   <h1>Ilmaprognooside kvaliteet</h1>
   <p>Koostatud {meta['generated_at']} &middot; ajavöönd {meta['timezone']} ({tz})
      &middot; allikas s3://{meta['bucket']}/{meta['weather_prefix']}
      &middot; võrreldud tunde: {meta['pairs']} &middot; faile: {meta['files']}</p>
-</header>
-<main>
 
-<h2>1. Koondtabel perioodide kaupa</h2>
-<div class="wrap">{render_period_table(periods)}</div>
-<p class="legend">100 punkti = prognoos langes vaatlusega kokku. &minus;1 punkt iga 0,1 °C ja iga
-0,1 mm erinevuse eest, lisaks &minus;10 punkti, kui prognoositi 0 mm, kuid sademeid tuli.
-Punktid on piiratud vahemikku 0&ndash;100. Sademete vahemikust (nt 1&ndash;3 mm) kasutatakse väikseimat väärtust.</p>
+    <h2>1. Koondtabel perioodide kaupa</h2>
+    <div class="wrap">{render_period_table(periods)}</div>
+    <p class="legend">100 punkti = prognoos langes vaatlusega kokku. &minus;1 punkt iga 0,1 °C ja iga
+    0,1 mm erinevuse eest, lisaks &minus;10 punkti, kui prognoositi 0 mm, kuid sademeid tuli.
+    Punktid on piiratud vahemikku 0&ndash;100. Sademete vahemikust (nt 1&ndash;3 mm) kasutatakse väikseimat väärtust.</p>
 
-<h2>2. Viimased 24 tundi (uusim esimesena)</h2>
-<div class="wrap">{render_wide_table(report['hourly'], 'hour', f'Aeg ({tz})', 'hourly')}</div>
+    <h2>2. Viimased 24 tundi (uusim esimesena)</h2>
+    <div class="wrap">{render_wide_table(report['hourly'], 'hour', f'Aeg ({tz})', 'hourly')}</div>
 
-<h2>3. Päevade kaupa (uusim esimesena)</h2>
-<div class="filters">
-  <select id="fYear"><option value="">Aasta (kõik)</option>{year_opts}</select>
-  <select id="fMonth"><option value="">Kuu (kõik)</option>{month_opts}</select>
-  <select id="fDay"><option value="">Päev (kõik)</option>{day_opts}</select>
-  <input id="fText" type="search" placeholder="otsi kuupäeva, nt dets.2026">
-  <button id="fReset">Lähtesta</button>
-  <span id="fCount"></span>
-</div>
-<div class="wrap">{render_wide_table(report['daily'], 'date', 'Kuupäev', 'daily')}</div>
-
+    <h2>3. Päevade kaupa (uusim esimesena)</h2>
+    <div class="filters">
+    <select id="fYear"><option value="">Aasta (kõik)</option>{year_opts}</select>
+    <select id="fMonth"><option value="">Kuu (kõik)</option>{month_opts}</select>
+    <select id="fDay"><option value="">Päev (kõik)</option>{day_opts}</select>
+    <input id="fText" type="search" placeholder="otsi kuupäeva, nt dets.2026">
+    <button id="fReset">Lähtesta</button>
+    <span id="fCount"></span>
+    </div>
+    <div class="wrap">{render_wide_table(report['daily'], 'date', 'Kuupäev', 'daily')}</div>
 </main>
-<script>
-(function () {{
-  var rows = Array.prototype.slice.call(document.querySelectorAll('#daily tbody tr'));
-  var y = document.getElementById('fYear'), m = document.getElementById('fMonth'),
-      d = document.getElementById('fDay'), t = document.getElementById('fText'),
-      c = document.getElementById('fCount');
-  function apply() {{
-    var q = t.value.trim().toLowerCase(), shown = 0;
-    rows.forEach(function (r) {{
-      var hay = (r.cells[0].textContent + ' ' + (r.dataset.iso || '')).toLowerCase();
-      var ok = (!y.value || r.dataset.year === y.value)
-            && (!m.value || r.dataset.month === m.value)
-            && (!d.value || r.dataset.day === d.value)
-            && (!q || hay.indexOf(q) !== -1);
-      r.style.display = ok ? '' : 'none';
-      if (ok) shown++;
-    }});
-    c.textContent = shown + ' / ' + rows.length + ' päeva';
-  }}
-  [y, m, d].forEach(function (el) {{ el.addEventListener('change', apply); }});
-  t.addEventListener('input', apply);
-  document.getElementById('fReset').addEventListener('click', function () {{
-    y.value = m.value = d.value = ''; t.value = ''; apply();
-  }});
-  apply();
-}})();
-</script>
-</body></html>"""
+"""
 
 
 def put_report(bucket, key, body, content_type):
