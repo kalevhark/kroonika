@@ -227,6 +227,11 @@ class OrganisatsioonSerializer(ObjectSerializer):
         fields = '__all__'
 
 
+from wiki.templatetags.regex_highlight import (
+    mark_matches_filter as mark_matches,
+    mark_headline_filter as mark_headline,
+)
+
 class ArtikkelSerializer(ObjectSerializer):
     # id = serializers.ReadOnlyField()
     # link = serializers.SerializerMethodField()
@@ -258,16 +263,19 @@ class ArtikkelSerializer(ObjectSerializer):
         return obj.kirjeldus_lyhike
 
     def get_kirjeldus_marked(self, obj):
-        try:
+        if query := self.context['request'].query_params.get('sisaldab'): # regex põhine päring
+            return str(mark_matches(obj.kirjeldus, query))
+        if query := self.context['request'].query_params.get('lemma'): # lemma põhine päring
             return obj.kirjeldus_marked
-        except:
-            return None
+        return None
 
     def get_kirjeldus_marked_headline(self, obj):
-            try:
-                return obj.kirjeldus_marked_headline
-            except:
-                return None
+        if query := self.context['request'].query_params.get('sisaldab'): # regex põhine päring
+            hl_arg = f"{query}::120:20"
+            return str(mark_headline(obj.kirjeldus, hl_arg))
+        if query := self.context['request'].query_params.get('lemma'): # lemma põhine päring
+            return obj.kirjeldus_marked_headline
+        return None
             
     class Meta:
         model = Artikkel

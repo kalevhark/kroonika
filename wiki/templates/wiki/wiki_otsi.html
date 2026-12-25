@@ -279,22 +279,22 @@
               <a
                   class="hover-artikkel tooltip-content"
                   style="text-decoration: none;"
-                  v-bind:href="result.link"
-                  v-if="regex_checked"
+                  v-bind:href="result.link+'?sisaldab='+question"
+                  {% comment %} v-if="regex_checked" {% endcomment %}
               >
                 [[ result.yob ]]: <span
                     v-bind:title="result"
                     data-model='Artikkel'
                     v-bind:data-id="result.id"
                     v-bind:id="'Artikkel_'+result.id"
-                    v-html="result.kirjeldus_lyhike"
-                >
+                    v-html="result.kirjeldus_marked_headline"
+                >  
                 </span>
               </a>
-              <a
+              {% comment %} <a
                   class="hover-artikkel tooltip-content"
                   style="text-decoration: none;"
-                  v-bind:href="result.link"
+                  v-bind:href="result.link+'?lemma='+question"
                   v-else
               >
                 [[ result.yob ]]: <span
@@ -305,7 +305,7 @@
                     v-html="result.kirjeldus_marked_headline"
                 >
                 </span>
-              </a>
+              </a> {% endcomment %}
             </li>
           </ul>
           <div v-if="loader_get_next_results_artiklid">

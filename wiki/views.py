@@ -1378,13 +1378,13 @@ class ArtikkelDetailView(generic.DetailView):
     def get_queryset(self):
         return Artikkel.objects.daatumitega(self.request)
 
-    def get_object(self, **kwargs):
-        obj = super().get_object()
-        # Record the last accessed date
-        obj.last_accessed = timezone.now()
-        obj.total_accessed += 1
-        obj.save(update_fields=['last_accessed', 'total_accessed'])
-        return obj
+    # def get_object(self, **kwargs):
+    #     obj = super().get_object()
+    #     # Record the last accessed date
+    #     obj.last_accessed = timezone.now()
+    #     obj.total_accessed += 1
+    #     obj.save(update_fields=['last_accessed', 'total_accessed'])
+    #     return obj
 
     def get_context_data(self, **kwargs):
         artikkel_qs = Artikkel.objects.daatumitega(self.request)

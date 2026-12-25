@@ -325,134 +325,134 @@ class DaatumitegaManager(models.Manager):
         return sel_aastal
 
 
-"""
-Lisandused wiki/models.py faili: ArtikkelQuerySet regex-otsing.
+# """
+# Lisandused wiki/models.py faili: ArtikkelQuerySet regex-otsing.
 
-Kasutus vaates:
-    qs   = Artikkel.estnltk.regex_search(muster, request=request)
-    page = Paginator(qs, 25).get_page(nr)          # ALLES SIIS märgistame
-    read = (Artikkel.estnltk.with_haystack(request)
-            .filter(pk__in=[o.pk for o in page])
-            .regex_mark(muster))
-"""
-
-
-def validate_regex(pattern: str) -> None:
-    """
-    Kontrolli mustrit ANDMEBAASIS, mitte Pythoni re-moodulis.
-
-    Pythoni re ja PostgreSQL ARE süntaks erinevad (nt \\b vs \\y), seega
-    ainus usaldusväärne kontroll on sama mootoriga, mis päringut teeb.
-
-    :raises ValidationError: kui muster on vigane või sobib tühja stringiga
-    """
-    if not pattern:
-        raise ValidationError("Otsingumuster on tühi.")
-    with connection.cursor() as cur:
-        cur.execute("SELECT wiki_regex_valid(%s), wiki_regex_empty(%s)",
-                    [pattern, pattern])
-        kehtiv, tyhi = cur.fetchone()
-    if not kehtiv:
-        raise ValidationError(
-            "Vigane regulaaravaldis. NB! PostgreSQL kasutab POSIX ARE "
-            "süntaksit: sõnapiir on \\y (mitte \\b)."
-        )
-    if tyhi:
-        raise ValidationError(
-            "Muster sobib tühja tekstiga (nt '.*' või 'a?') - täpsusta otsingut."
-        )
+# Kasutus vaates:
+#     qs   = Artikkel.estnltk.regex_search(muster, request=request)
+#     page = Paginator(qs, 25).get_page(nr)          # ALLES SIIS märgistame
+#     read = (Artikkel.estnltk.with_haystack(request)
+#             .filter(pk__in=[o.pk for o in page])
+#             .regex_mark(muster))
+# """
 
 
-@contextmanager
-def regex_timeout(ms: int = REGEX_TIMEOUT_MS):
-    """Piira ühe regex-päringu kestust (vajab avatud transaktsiooni)."""
-    with connection.cursor() as cur:
-        cur.execute("SET LOCAL statement_timeout = %s", [ms])
-        yield
+# def validate_regex(pattern: str) -> None:
+#     """
+#     Kontrolli mustrit ANDMEBAASIS, mitte Pythoni re-moodulis.
+
+#     Pythoni re ja PostgreSQL ARE süntaks erinevad (nt \\b vs \\y), seega
+#     ainus usaldusväärne kontroll on sama mootoriga, mis päringut teeb.
+
+#     :raises ValidationError: kui muster on vigane või sobib tühja stringiga
+#     """
+#     if not pattern:
+#         raise ValidationError("Otsingumuster on tühi.")
+#     with connection.cursor() as cur:
+#         cur.execute("SELECT wiki_regex_valid(%s), wiki_regex_empty(%s)",
+#                     [pattern, pattern])
+#         kehtiv, tyhi = cur.fetchone()
+#     if not kehtiv:
+#         raise ValidationError(
+#             "Vigane regulaaravaldis. NB! PostgreSQL kasutab POSIX ARE "
+#             "süntaksit: sõnapiir on \\y (mitte \\b)."
+#         )
+#     if tyhi:
+#         raise ValidationError(
+#             "Muster sobib tühja tekstiga (nt '.*' või 'a?') - täpsusta otsingut."
+#         )
 
 
-class ArtikkelRegexMixin:
-    """Lisameetodid ArtikkelQuerySet klassi."""
+# @contextmanager
+# def regex_timeout(ms: int = REGEX_TIMEOUT_MS):
+#     """Piira ühe regex-päringu kestust (vajab avatud transaktsiooni)."""
+#     with connection.cursor() as cur:
+#         cur.execute("SET LOCAL statement_timeout = %s", [ms])
+#         yield
 
-    # ------------------------------------------------------------- otsing
 
-    def with_haystack(self, request=None):
-        """Annoteeri dob/yob (kalendrivalik) ja ühendatud otsinguväli."""
-        from .models import add_extra_fields_to_queryset, get_filtered_queryset_for_user
+# class ArtikkelRegexMixin:
+#     """Lisameetodid ArtikkelQuerySet klassi."""
 
-        qs = get_filtered_queryset_for_user(request, self)
-        qs = add_extra_fields_to_queryset(request, qs)     # dob, doe, yob, yoe
-        return qs.annotate(haystack=Haystack(F("yob"), F("kirjeldus")))
+#     # ------------------------------------------------------------- otsing
 
-    def regex_search(
-        self,
-        pattern,
-        *,
-        case_sensitive=False,
-        request=None,
-        validate=True,
-        order_by_hits=False,
-    ):
-        """
-        Otsi regulaaravaldisega korraga aastast (yob) ja tekstist (kirjeldus).
+#     def with_haystack(self, request=None):
+#         """Annoteeri dob/yob (kalendrivalik) ja ühendatud otsinguväli."""
+#         from .models import add_extra_fields_to_queryset, get_filtered_queryset_for_user
 
-        Näiteid:
-            r'koolimaja'                   - lihtne sõnaotsing
-            r'\\y19[0-2][0-9]\\y'            - aastaarv 1900-1929 (ka tekstist)
-            r'^192[0-9]\\n.*raudtee'        - aasta JA tekst korraga
-            r'(vabriku|tehase)\\s+t[öo]ö'   - alternatiivid
+#         qs = get_filtered_queryset_for_user(request, self)
+#         qs = add_extra_fields_to_queryset(request, qs)     # dob, doe, yob, yoe
+#         return qs.annotate(haystack=Haystack(F("yob"), F("kirjeldus")))
 
-        :param pattern: POSIX ARE muster
-        :param case_sensitive: True -> operaator ~, muidu ~*
-        :param request: kalendrivaliku ja kasutajaõiguste jaoks
-        :param order_by_hits: järjesta vastete arvu järgi (aeglasem)
-        """
-        if validate:
-            validate_regex(pattern)
+#     def regex_search(
+#         self,
+#         pattern,
+#         *,
+#         case_sensitive=False,
+#         request=None,
+#         validate=True,
+#         order_by_hits=False,
+#     ):
+#         """
+#         Otsi regulaaravaldisega korraga aastast (yob) ja tekstist (kirjeldus).
 
-        qs = self.with_haystack(request).filter(
-            RegexMatch(F("haystack"), pattern, case_sensitive=case_sensitive)
-        )
-        if order_by_hits:
-            qs = qs.annotate(
-                hits=RegexCount(F("haystack"), pattern,
-                                flags="g" if case_sensitive else "gi")
-            ).order_by("-hits", "hist_searchdate")
-        return qs
+#         Näiteid:
+#             r'koolimaja'                   - lihtne sõnaotsing
+#             r'\\y19[0-2][0-9]\\y'            - aastaarv 1900-1929 (ka tekstist)
+#             r'^192[0-9]\\n.*raudtee'        - aasta JA tekst korraga
+#             r'(vabriku|tehase)\\s+t[öo]ö'   - alternatiivid
 
-    # -------------------------------------------------------- märgistamine
+#         :param pattern: POSIX ARE muster
+#         :param case_sensitive: True -> operaator ~, muidu ~*
+#         :param request: kalendrivaliku ja kasutajaõiguste jaoks
+#         :param order_by_hits: järjesta vastete arvu järgi (aeglasem)
+#         """
+#         if validate:
+#             validate_regex(pattern)
 
-    def regex_mark(
-        self,
-        pattern,
-        *,
-        case_sensitive=False,
-        open_tag="<mark>",
-        close_tag="</mark>",
-    ):
-        """
-        Märgista vasted nii kirjelduses kui aastaarvus.
+#         qs = self.with_haystack(request).filter(
+#             RegexMatch(F("haystack"), pattern, case_sensitive=case_sensitive)
+#         )
+#         if order_by_hits:
+#             qs = qs.annotate(
+#                 hits=RegexCount(F("haystack"), pattern,
+#                                 flags="g" if case_sensitive else "gi")
+#             ).order_by("-hits", "hist_searchdate")
+#         return qs
 
-        NB! Rakenda AINULT lehele (pärast paginaatorit) - märgistamine
-        käib reahaaval ega kasuta indeksit.
+#     # -------------------------------------------------------- märgistamine
 
-        Lisab väljad:
-            kirjeldus_marked - HTML, juba varjestatud (mallis |safe)
-            yob_marked       - HTML aastaarvuga
-            hits             - vastete arv kirjelduses
-        """
-        flags = "g" if case_sensitive else "gi"
-        return self.annotate(
-            kirjeldus_marked=RegexMark(
-                F("kirjeldus"), pattern, flags=flags,
-                open_tag=open_tag, close_tag=close_tag,
-            ),
-            yob_marked=RegexMark(
-                Cast(F("yob"), TextField()), pattern, flags=flags,
-                open_tag=open_tag, close_tag=close_tag,
-            ),
-            hits=RegexCount(F("kirjeldus"), pattern, flags=flags),
-        )
+#     def regex_mark(
+#         self,
+#         pattern,
+#         *,
+#         case_sensitive=False,
+#         open_tag="<mark>",
+#         close_tag="</mark>",
+#     ):
+#         """
+#         Märgista vasted nii kirjelduses kui aastaarvus.
+
+#         NB! Rakenda AINULT lehele (pärast paginaatorit) - märgistamine
+#         käib reahaaval ega kasuta indeksit.
+
+#         Lisab väljad:
+#             kirjeldus_marked - HTML, juba varjestatud (mallis |safe)
+#             yob_marked       - HTML aastaarvuga
+#             hits             - vastete arv kirjelduses
+#         """
+#         flags = "g" if case_sensitive else "gi"
+#         return self.annotate(
+#             kirjeldus_marked=RegexMark(
+#                 F("kirjeldus"), pattern, flags=flags,
+#                 open_tag=open_tag, close_tag=close_tag,
+#             ),
+#             yob_marked=RegexMark(
+#                 Cast(F("yob"), TextField()), pattern, flags=flags,
+#                 open_tag=open_tag, close_tag=close_tag,
+#             ),
+#             hits=RegexCount(F("kirjeldus"), pattern, flags=flags),
+#         )
 
 
 # """
@@ -509,7 +509,7 @@ class ArtikkelRegexMixin:
 
 class ArtikkelQuerySet(
     models.QuerySet,
-    ArtikkelRegexMixin,
+    # ArtikkelRegexMixin,
     # HeadlineQuerySetMixin
 ):
 
