@@ -31,37 +31,39 @@
 {% endblock %}
 
 {% block javascript %}
-<script>
-  (document).ready(function () {
-    var rows = Array.prototype.slice.call(document.querySelectorAll('#daily tbody tr'));
-    var y = document.getElementById('fYear'), m = document.getElementById('fMonth'),
-        d = document.getElementById('fDay'), t = document.getElementById('fText'),
-        c = document.getElementById('fCount');
-    function apply() {
-      var q = t.value.trim().toLowerCase(), shown = 0;
-      rows.forEach(function (r) {
-        var hay = (r.cells[0].textContent + ' ' + (r.dataset.iso || '')).toLowerCase();
-        var ok = (!y.value || r.dataset.year === y.value)
-              && (!m.value || r.dataset.month === m.value)
-              && (!d.value || r.dataset.day === d.value)
-              && (!q || hay.indexOf(q) !== -1);
-        r.style.display = ok ? '' : 'none';
-        if (ok) shown++;
-      });
-      c.textContent = shown + ' / ' + rows.length + ' päeva';
-    };
-    [y, m, d].forEach(function (el) { el.addEventListener('change', apply); });
-    t.addEventListener('input', apply);
-    document.getElementById('fReset').addEventListener('click', function () {
-      y.value = m.value = d.value = ''; t.value = ''; apply();
-    });
-    apply();
-  })();
-</script>
 {% endblock %}
 
 {% block title %}
   {{ block.super }} - ilmaennustuste kvaliteet
 {% endblock %}
 
-{% block content %}{{ content|safe}}{% endblock %}
+{% block content %}
+  {{ content|safe}}
+  <script>
+    (function () {
+      var rows = Array.prototype.slice.call(document.querySelectorAll('#daily tbody tr'));
+      var y = document.getElementById('fYear'), m = document.getElementById('fMonth'),
+          d = document.getElementById('fDay'), t = document.getElementById('fText'),
+          c = document.getElementById('fCount');
+      function apply() {
+        var q = t.value.trim().toLowerCase(), shown = 0;
+        rows.forEach(function (r) {
+          var hay = (r.cells[0].textContent + ' ' + (r.dataset.iso || '')).toLowerCase();
+          var ok = (!y.value || r.dataset.year === y.value)
+                && (!m.value || r.dataset.month === m.value)
+                && (!d.value || r.dataset.day === d.value)
+                && (!q || hay.indexOf(q) !== -1);
+          r.style.display = ok ? '' : 'none';
+          if (ok) shown++;
+        });
+        c.textContent = shown + ' / ' + rows.length + ' päeva';
+      };
+      [y, m, d].forEach(function (el) { el.addEventListener('change', apply); });
+      t.addEventListener('input', apply);
+      document.getElementById('fReset').addEventListener('click', function () {
+        y.value = m.value = d.value = ''; t.value = ''; apply();
+      });
+      apply();
+    })();
+  </script>
+{% endblock %}
