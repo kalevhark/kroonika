@@ -25,25 +25,25 @@ from ilm.models import Ilm, Jaam
 from ilm.utils import utils
 from ilm.utils.utils import sun_moon, ilman2htus_yrnosymboliks
 
-"""
-Ilmateenistuse terminid:
-Öösel  21-05 
-Öö hakul (õhtupoole ööd, enne keskööd)  21-00 
-Kesköö paiku  23-02 
-Hommikupoole ööd  03-05 
-Hommikul  05-09 
-Päeval  09-17 
-Ennelõunal  09-12 
-Keskpäeval  12-14 
-Pärastlõunal  14-17 
-Õhtul  17-21
-"""
-# Decimal andmeväljade teisendamiseks, mis võivad olla tühjad <NULL>
-def float_or_none(value):
-    try:
-        return float(value)
-    except:
-        return None
+# """
+# Ilmateenistuse terminid:
+# Öösel  21-05 
+# Öö hakul (õhtupoole ööd, enne keskööd)  21-00 
+# Kesköö paiku  23-02 
+# Hommikupoole ööd  03-05 
+# Hommikul  05-09 
+# Päeval  09-17 
+# Ennelõunal  09-12 
+# Keskpäeval  12-14 
+# Pärastlõunal  14-17 
+# Õhtul  17-21
+# """
+# # Decimal andmeväljade teisendamiseks, mis võivad olla tühjad <NULL>
+# def float_or_none(value):
+#     try:
+#         return float(value)
+#     except:
+#         return None
 
 # def sun_moon(dt):
 #     # Tagastab konkreetese kuupäeva (ajavööndi väärtusega) päikese- ja kuuandmed
@@ -158,228 +158,228 @@ def float_or_none(value):
 #         symbol = symbol + 'n'
 #     return symbol
 
-def logi(dt, andmed, allikas):
-    # Andmete kasutus konsooli
-    print(
-        allikas,
-        dt.strftime("%d.%m.%Y"),
-        f'{dt.hour:>2}', end=' '
-    )
-    if allikas != 'E:':  # Kui ei ole vigased andmed
-        # Värvikoodid
-        CEND = '\33[0m'    # neutral
-        CRED = '\33[91m'   # punane
-        CBLUE = '\33[94m'  # sinine
-        CGREEN = '\33[32m' # roheline
+# def logi(dt, andmed, allikas):
+#     # Andmete kasutus konsooli
+#     print(
+#         allikas,
+#         dt.strftime("%d.%m.%Y"),
+#         f'{dt.hour:>2}', end=' '
+#     )
+#     if allikas != 'E:':  # Kui ei ole vigased andmed
+#         # Värvikoodid
+#         CEND = '\33[0m'    # neutral
+#         CRED = '\33[91m'   # punane
+#         CBLUE = '\33[94m'  # sinine
+#         CGREEN = '\33[32m' # roheline
 
-        print(((CRED if andmed["airtemperature"] >= 0 else CBLUE) + f'{andmed["airtemperature"]:+5}' + CEND) if (andmed["airtemperature"] != None) else f'{"-":>5}',
-            f'{andmed["airpressure"]:6}' if andmed["airpressure"] else f'{"-":>6}',
-            andmed['phenomenon']
-        )
-    else:
-        print()
+#         print(((CRED if andmed["airtemperature"] >= 0 else CBLUE) + f'{andmed["airtemperature"]:+5}' + CEND) if (andmed["airtemperature"] != None) else f'{"-":>5}',
+#             f'{andmed["airpressure"]:6}' if andmed["airpressure"] else f'{"-":>6}',
+#             andmed['phenomenon']
+#         )
+#     else:
+#         print()
 
-class IlmateenistusData():
-    """
-    Andmed Ilmateenistuse andmebaasist ja nende töötlused
-    """
+# class IlmateenistusData():
+#     """
+#     Andmed Ilmateenistuse andmebaasist ja nende töötlused
+#     """
 
-    def __init__(self):
-        # Lähteandmed vormides
-        dt = pytz.timezone('Europe/Tallinn').localize(datetime.now())
-        self.aasta = dt.year
-        self.kuu = dt.month
-        self.p2ev = dt.day
+#     def __init__(self):
+#         # Lähteandmed vormides
+#         dt = pytz.timezone('Europe/Tallinn').localize(datetime.now())
+#         self.aasta = dt.year
+#         self.kuu = dt.month
+#         self.p2ev = dt.day
 
-        # 24h andmete cache
-        self.cache24h = dict()
-        algus = dt - timedelta(hours=24)
-        qs = Ilm.objects.filter(timestamp__gt=algus).values()
-        for el in qs:
-            # Teisendame Decimal väljad Float väljadeks
-            el['airtemperature'] = float_or_none(el['airtemperature'])
-            el['windspeed'] = float_or_none(el['windspeed'])
-            el['winddirection'] = float_or_none(el['winddirection'])
-            el['airpressure'] = float_or_none(el['airpressure'])
-            el['precipitations'] = float_or_none(el['precipitations'])
-            # Salvestame cache
-            self.cache24h[el['timestamp']] = el
-        # print('Cache:', len(self.cache24h))
+#         # 24h andmete cache
+#         self.cache24h = dict()
+#         algus = dt - timedelta(hours=24)
+#         qs = Ilm.objects.filter(timestamp__gt=algus).values()
+#         for el in qs:
+#             # Teisendame Decimal väljad Float väljadeks
+#             el['airtemperature'] = float_or_none(el['airtemperature'])
+#             el['windspeed'] = float_or_none(el['windspeed'])
+#             el['winddirection'] = float_or_none(el['winddirection'])
+#             el['airpressure'] = float_or_none(el['airpressure'])
+#             el['precipitations'] = float_or_none(el['precipitations'])
+#             # Salvestame cache
+#             self.cache24h[el['timestamp']] = el
+#         # print('Cache:', len(self.cache24h))
 
-        # Leiame andmebaasi esimese ja viimase kirje ajad
-        self.bdi_startstopp()
+#         # Leiame andmebaasi esimese ja viimase kirje ajad
+#         self.bdi_startstopp()
 
-        # Ajalooliste andmete päringukirjeldused
-        # Täisaastad
-        if (self.start.month == 1) and (self.start.day == 1):
-            t2isaasta_min = self.start.year
-        else:
-            t2isaasta_min = self.start.year + 1
-        if (self.stopp.month == 12) and (self.stopp.day == 31):
-            t2isaasta_max = self.stopp.year
-        else:
-            t2isaasta_max = self.stopp.year - 1
+#         # Ajalooliste andmete päringukirjeldused
+#         # Täisaastad
+#         if (self.start.month == 1) and (self.start.day == 1):
+#             t2isaasta_min = self.start.year
+#         else:
+#             t2isaasta_min = self.start.year + 1
+#         if (self.stopp.month == 12) and (self.stopp.day == 31):
+#             t2isaasta_max = self.stopp.year
+#         else:
+#             t2isaasta_max = self.stopp.year - 1
 
-        self.qs_years = Ilm.objects \
-            .filter(timestamp__year__gte = t2isaasta_min, timestamp__year__lte = t2isaasta_max) \
-            .values('timestamp__year') \
-            .annotate(Avg('airtemperature'), Min('airtemperature'), Max('airtemperature'), Sum('precipitations')) \
-            .order_by('timestamp__year')
+#         self.qs_years = Ilm.objects \
+#             .filter(timestamp__year__gte = t2isaasta_min, timestamp__year__lte = t2isaasta_max) \
+#             .values('timestamp__year') \
+#             .annotate(Avg('airtemperature'), Min('airtemperature'), Max('airtemperature'), Sum('precipitations')) \
+#             .order_by('timestamp__year')
 
-        # 12 kuud
-        self.qs12 = Ilm.objects \
-            .values('timestamp__month') \
-            .annotate(Avg('airtemperature'), Min('airtemperature'), Max('airtemperature')) \
-            .order_by('timestamp__month')
+#         # 12 kuud
+#         self.qs12 = Ilm.objects \
+#             .values('timestamp__month') \
+#             .annotate(Avg('airtemperature'), Min('airtemperature'), Max('airtemperature')) \
+#             .order_by('timestamp__month')
 
-        # 12 kuud aastate kaupa
-        self.qs_kuud = (
-            Ilm.objects
-            .filter(precipitations__gt=0)
-            .values('timestamp__year', 'timestamp__month')
-            .annotate(
-                Sum('precipitations'),
-                days_with_precipitation=Count('timestamp__day', distinct=True)
-            )
-            .order_by('timestamp__year', 'timestamp__month')
-        )
+#         # 12 kuud aastate kaupa
+#         self.qs_kuud = (
+#             Ilm.objects
+#             .filter(precipitations__gt=0)
+#             .values('timestamp__year', 'timestamp__month')
+#             .annotate(
+#                 Sum('precipitations'),
+#                 days_with_precipitation=Count('timestamp__day', distinct=True)
+#             )
+#             .order_by('timestamp__year', 'timestamp__month')
+#         )
 
-        # 366 päeva
-        self.qs366 = Ilm.objects \
-            .values('timestamp__month', 'timestamp__day') \
-            .annotate(Avg('airtemperature'), Min('airtemperature'), Max('airtemperature')) \
-            .order_by('timestamp__month', 'timestamp__day')
+#         # 366 päeva
+#         self.qs366 = Ilm.objects \
+#             .values('timestamp__month', 'timestamp__day') \
+#             .annotate(Avg('airtemperature'), Min('airtemperature'), Max('airtemperature')) \
+#             .order_by('timestamp__month', 'timestamp__day')
         
-        # Agregeeritud näitajad kuupäevade kaupa
-        self.qs_days_maxmin = Ilm.objects \
-            .values('timestamp__year', 'timestamp__month', 'timestamp__day') \
-            .annotate(Max('airtemperature_max'), Min('airtemperature_min'), Avg('airtemperature'), Sum('precipitations')) \
-            .order_by('timestamp__year', 'timestamp__month', 'timestamp__day')
+#         # Agregeeritud näitajad kuupäevade kaupa
+#         self.qs_days_maxmin = Ilm.objects \
+#             .values('timestamp__year', 'timestamp__month', 'timestamp__day') \
+#             .annotate(Max('airtemperature_max'), Min('airtemperature_min'), Avg('airtemperature'), Sum('precipitations')) \
+#             .order_by('timestamp__year', 'timestamp__month', 'timestamp__day')
 
-        # 366 x 24h
-        self.qs8784 = Ilm.objects \
-            .values('timestamp__month', 'timestamp__day', 'timestamp__hour') \
-            .annotate(Avg('airtemperature'), Min('airtemperature'), Max('airtemperature')) \
-            .order_by('timestamp__month', 'timestamp__day', 'timestamp__hour')
+#         # 366 x 24h
+#         self.qs8784 = Ilm.objects \
+#             .values('timestamp__month', 'timestamp__day', 'timestamp__hour') \
+#             .annotate(Avg('airtemperature'), Min('airtemperature'), Max('airtemperature')) \
+#             .order_by('timestamp__month', 'timestamp__day', 'timestamp__hour')
         
 
-    def bdi_startstopp(self):
-        # Leian andmebaasi ajaliselt esimese ja viimase kande aja
-        qs = list(Ilm.objects.aggregate(Min('timestamp'), Max('timestamp')).values())
-        self.start = qs[0] if qs[0] else datetime.now()
-        self.stopp = qs[1] if qs[1] else datetime.now()
-        format = '%d.%m.%Y'
-        text = f'Andmed: {self.start.strftime(format)}-{self.stopp.strftime(format)}'
-        return text
+#     def bdi_startstopp(self):
+#         # Leian andmebaasi ajaliselt esimese ja viimase kande aja
+#         qs = list(Ilm.objects.aggregate(Min('timestamp'), Max('timestamp')).values())
+#         self.start = qs[0] if qs[0] else datetime.now()
+#         self.stopp = qs[1] if qs[1] else datetime.now()
+#         format = '%d.%m.%Y'
+#         text = f'Andmed: {self.start.strftime(format)}-{self.stopp.strftime(format)}'
+#         return text
 
-    def mitutundi(self, algus, l6pp):
-        # Tagastab kahe kuupäeva vahe tundides
-        return (l6pp-algus).days * 24 + (l6pp-algus).seconds/3600
+#     def mitutundi(self, algus, l6pp):
+#         # Tagastab kahe kuupäeva vahe tundides
+#         return (l6pp-algus).days * 24 + (l6pp-algus).seconds/3600
 
-    def viimase24h_andmed(self, jaam, hetke_aeg):
-        d = pytz.timezone('Europe/Tallinn').localize(datetime.now())
-        # tunniloendur
-        algus = hetke_aeg - timedelta(hours=23)
-        # andmeloendid
-        temperature = []
-        symbol = []
-        windbarb = []
-        airpressure = []
-        precipitation = []
-        # Erinevus UTC ja kohaliku ajavööndi vahel
-        utcoffset = algus.utcoffset()
+#     def viimase24h_andmed(self, jaam, hetke_aeg):
+#         d = pytz.timezone('Europe/Tallinn').localize(datetime.now())
+#         # tunniloendur
+#         algus = hetke_aeg - timedelta(hours=23)
+#         # andmeloendid
+#         temperature = []
+#         symbol = []
+#         windbarb = []
+#         airpressure = []
+#         precipitation = []
+#         # Erinevus UTC ja kohaliku ajavööndi vahel
+#         utcoffset = algus.utcoffset()
 
-        while algus < d: # Kogu päev kuni praeguse hetkeni
-            # Päring kas on 24h cache hulgas
-            if algus in self.cache24h:
-                veebiandmed =  self.cache24h[algus]
-                allikas = 'C:'
-            else:
-                # Päring andmebaasist, kas ilmaandmed olemas
-                qs = Ilm.objects.filter(
-                    timestamp__year=algus.year,
-                    timestamp__month=algus.month,
-                    timestamp__day=algus.day,
-                    timestamp__hour=algus.hour).values().first()
-                if qs: # Kui leiti andmebaasist
-                    veebiandmed = qs
-                    # Teisendame DecimalField väljad float tüübiks
-                    veebiandmed['airtemperature'] = float_or_none(veebiandmed['airtemperature'])
-                    veebiandmed['windspeed'] = float_or_none(veebiandmed['windspeed'])
-                    veebiandmed['winddirection'] = float_or_none(veebiandmed['winddirection'])
-                    veebiandmed['airpressure'] = float_or_none(veebiandmed['airpressure'])
-                    veebiandmed['precipitations'] = float_or_none(veebiandmed['precipitations'])
-                    allikas = 'D:'
-                else: # Kui ei, siis hangitakse veebist
-                    # veebiandmed = self.ilmaandmed_veebist(algus)
-                    veebiandmed = utils.ilmaandmed_veebist(algus)
-                    # Ilmaandmed andmebaasi juhul kui põhiandmed olemas
-                    if veebiandmed and veebiandmed['airtemperature'] != None:
-                        i = Ilm(**veebiandmed)
-                        i.save()
-                        print('Salvestan andmebaasi:', algus, veebiandmed['airtemperature'])
-                    # allikas = 'W:'
-                if veebiandmed:
-                    if veebiandmed['airtemperature'] != None:
-                        self.cache24h[algus] = veebiandmed
+#         while algus < d: # Kogu päev kuni praeguse hetkeni
+#             # Päring kas on 24h cache hulgas
+#             if algus in self.cache24h:
+#                 veebiandmed =  self.cache24h[algus]
+#                 allikas = 'C:'
+#             else:
+#                 # Päring andmebaasist, kas ilmaandmed olemas
+#                 qs = Ilm.objects.filter(
+#                     timestamp__year=algus.year,
+#                     timestamp__month=algus.month,
+#                     timestamp__day=algus.day,
+#                     timestamp__hour=algus.hour).values().first()
+#                 if qs: # Kui leiti andmebaasist
+#                     veebiandmed = qs
+#                     # Teisendame DecimalField väljad float tüübiks
+#                     veebiandmed['airtemperature'] = float_or_none(veebiandmed['airtemperature'])
+#                     veebiandmed['windspeed'] = float_or_none(veebiandmed['windspeed'])
+#                     veebiandmed['winddirection'] = float_or_none(veebiandmed['winddirection'])
+#                     veebiandmed['airpressure'] = float_or_none(veebiandmed['airpressure'])
+#                     veebiandmed['precipitations'] = float_or_none(veebiandmed['precipitations'])
+#                     allikas = 'D:'
+#                 else: # Kui ei, siis hangitakse veebist
+#                     # veebiandmed = self.ilmaandmed_veebist(algus)
+#                     veebiandmed = utils.ilmaandmed_veebist(algus)
+#                     # Ilmaandmed andmebaasi juhul kui põhiandmed olemas
+#                     if veebiandmed and veebiandmed['airtemperature'] != None:
+#                         i = Ilm(**veebiandmed)
+#                         i.save()
+#                         print('Salvestan andmebaasi:', algus, veebiandmed['airtemperature'])
+#                     # allikas = 'W:'
+#                 if veebiandmed:
+#                     if veebiandmed['airtemperature'] != None:
+#                         self.cache24h[algus] = veebiandmed
 
-            if veebiandmed:  # Kui tunniandmed olemas
-                # Graafiku nullpunktist tundide arv
-                tund = self.mitutundi(
-                    hetke_aeg - timedelta(hours=23),
-                    veebiandmed['timestamp']
-                )
-                temperature.append([tund, veebiandmed['airtemperature']])
-                windbarb.append([
-                    veebiandmed['windspeed'], veebiandmed['winddirection']
-                ])
-                symbol.append(ilman2htus_yrnosymboliks(veebiandmed['phenomenon'], veebiandmed['timestamp']))
-                airpressure.append([tund, veebiandmed['airpressure']])
-                precipitation.append([tund, veebiandmed['precipitations']])
-            else:
-                allikas = 'E:'  # Näitame et saime valed andmed
+#             if veebiandmed:  # Kui tunniandmed olemas
+#                 # Graafiku nullpunktist tundide arv
+#                 tund = self.mitutundi(
+#                     hetke_aeg - timedelta(hours=23),
+#                     veebiandmed['timestamp']
+#                 )
+#                 temperature.append([tund, veebiandmed['airtemperature']])
+#                 windbarb.append([
+#                     veebiandmed['windspeed'], veebiandmed['winddirection']
+#                 ])
+#                 symbol.append(ilman2htus_yrnosymboliks(veebiandmed['phenomenon'], veebiandmed['timestamp']))
+#                 airpressure.append([tund, veebiandmed['airpressure']])
+#                 precipitation.append([tund, veebiandmed['precipitations']])
+#             else:
+#                 allikas = 'E:'  # Näitame et saime valed andmed
 
-            # Logi
-            # logi(algus, veebiandmed, allikas)
-            algus += timedelta(hours=1)
+#             # Logi
+#             # logi(algus, veebiandmed, allikas)
+#             algus += timedelta(hours=1)
 
-        # Lisame viimase mõõtmise andmed
-        # i = self.ilm_praegu()
-        i = utils.ilm_praegu()
-        if i and i['airtemperature']: # Kui andmed saadi
-            tund = self.mitutundi(
-                hetke_aeg - timedelta(hours=23),
-                i['timestamp']
-            )
-            temperature.append([tund, i['airtemperature']])
-            airpressure.append([tund, i['airpressure']])
-            humidity_string = str(int(i['relativehumidity'])) + '% '
-            windspeed_string = str(i['windspeed']) + ' m/s'
-            dt = i['timestamp']
-            dt_string = dt.strftime("%d.%m.%Y %H:%M")
+#         # Lisame viimase mõõtmise andmed
+#         # i = self.ilm_praegu()
+#         i = utils.ilm_praegu()
+#         if i and i['airtemperature']: # Kui andmed saadi
+#             tund = self.mitutundi(
+#                 hetke_aeg - timedelta(hours=23),
+#                 i['timestamp']
+#             )
+#             temperature.append([tund, i['airtemperature']])
+#             airpressure.append([tund, i['airpressure']])
+#             humidity_string = str(int(i['relativehumidity'])) + '% '
+#             windspeed_string = str(i['windspeed']) + ' m/s'
+#             dt = i['timestamp']
+#             dt_string = dt.strftime("%d.%m.%Y %H:%M")
 
-            # Teeme ilmandmete stringi
-            if temperature[-1][1] < 0:
-                color = '#48AFE8'  # Kui negatiivne, siis sinine
-            else:
-                color = '#FF3333'  # Kui positiivne, siis sinine
-            temperature_string = f'{temperature[-1][1]:+.1f}°C'
-            temperature_color_span = f'<span style="color: {color}">{temperature_string}</span>'
-            ilmastring = f'{dt_string}: {temperature_color_span} {humidity_string} {windspeed_string}'
-        else: # Viimase eduka mõõtmise andmed
-            dt_delta = 23 - temperature[-1][0]
-            dt = datetime.now() - timedelta(hours=dt_delta)
-            dt_string = dt.strftime("%d.%m.%Y %H:00")
-            ilmastring = f'-'
+#             # Teeme ilmandmete stringi
+#             if temperature[-1][1] < 0:
+#                 color = '#48AFE8'  # Kui negatiivne, siis sinine
+#             else:
+#                 color = '#FF3333'  # Kui positiivne, siis sinine
+#             temperature_string = f'{temperature[-1][1]:+.1f}°C'
+#             temperature_color_span = f'<span style="color: {color}">{temperature_string}</span>'
+#             ilmastring = f'{dt_string}: {temperature_color_span} {humidity_string} {windspeed_string}'
+#         else: # Viimase eduka mõõtmise andmed
+#             dt_delta = 23 - temperature[-1][0]
+#             dt = datetime.now() - timedelta(hours=dt_delta)
+#             dt_string = dt.strftime("%d.%m.%Y %H:00")
+#             ilmastring = f'-'
 
-        andmed = dict()
-        andmed['airtemperatures'] = temperature
-        andmed['symbols'] = symbol
-        andmed['windbarbs'] = windbarb
-        andmed['airpressures'] = airpressure
-        andmed['precipitations'] = precipitation
-        andmed['ilmastring'] = ilmastring
-        return andmed
+#         andmed = dict()
+#         andmed['airtemperatures'] = temperature
+#         andmed['symbols'] = symbol
+#         andmed['windbarbs'] = windbarb
+#         andmed['airpressures'] = airpressure
+#         andmed['precipitations'] = precipitation
+#         andmed['ilmastring'] = ilmastring
+#         return andmed
 
 
 def add_data(failinimi):

@@ -29,14 +29,17 @@ from django.shortcuts import render
 
 from ilm.forms import NameForm
 from ilm.models import Ilm
-from ilm.utils import utils, IlmateenistusValga
+from ilm.utils import (
+    utils, 
+    # IlmateenistusValga
+)
 import ilm.utils.ephem_util as ephem_data
 
 if settings.REDIS_INUSE:
     redis_client = redis.Redis(host=settings.REDIS_HOST, port=6379, db=0)
 
 logger = logging.getLogger(__name__)
-bdi = IlmateenistusValga.IlmateenistusData()
+bdi = utils.Ilmateenistus()
 
 KUUD = [
     '', # Tühi selleks et kuunumber=indeks
