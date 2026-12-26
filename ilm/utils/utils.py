@@ -2178,9 +2178,9 @@ def update_lasthours(path, verbose=False, hours=72):
             pass
 
 def update_forecast_logs(path='', verbose=False):
-    yAPI = utils.YrnoAPI()
+    yAPI = YrnoAPI()
     y = yAPI.yrno_forecasts
-    i = utils.ilmateenistus_forecast()
+    i = ilmateenistus_forecast()
 
     for forecast_hour in [6, 12, 24]: # Salvestame 6, 12, 24 h prognoosid
         now = datetime.now()

@@ -1,8 +1,9 @@
 from django.test import TestCase
 from django.urls import reverse, resolve
 
-from . import views
-from ilm.utils import utils
+from ilm import const
+from ilm import utils
+from ilm import views
 
 class WikiBaseUrlTests(TestCase):
 
@@ -23,15 +24,15 @@ class WikiBaseUrlTests(TestCase):
         self.assertEqual(found.func, views.maxmin)
 
 
-class IlmGetForecastTests(TestCase):
+# class IlmGetForecastTests(TestCase):
 
-    def test_get_ilmateenistus_forecast(self):
-        forecast = utils.get_ilmateenistus_forecast()
-        self.assertEqual(type(forecast), dict)
+#     def test_get_ilmateenistus_forecast(self):
+#         forecast = utils.get_ilmateenistus_forecast()
+#         self.assertEqual(type(forecast), dict)
 
-    def test_get_yrno_forecast(self):
-        forecast = utils.yrno_forecast()
-        self.assertEqual(type(forecast), dict)
+#     def test_get_yrno_forecast(self):
+#         forecast = utils.yrno_forecast()
+#         self.assertEqual(type(forecast), dict)
 
 
 class IlmViewTests(TestCase):

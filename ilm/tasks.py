@@ -865,8 +865,8 @@ if __name__ == '__main__':
 
     logging.info(f"Alustame ilmaennustuste logi ja kvaliteedi arvutustega.")
     # Kustutame duplikaatread
-    rows_deleted = utils.delete_duplicate_observations(path, verbose)
-    logging.info(f"Duplikaatide kustutamine lõpetatud, kustutatud kirjeid: {rows_deleted}")
+    # rows_deleted = utils.delete_duplicate_observations(path, verbose)
+    # logging.info(f"Duplikaatide kustutamine lõpetatud, kustutatud kirjeid: {rows_deleted}")
     # Täiendame puudulikke kirjeid
     rows_updated = utils.update_uncomplete_observations(path, days=days, verbose=verbose)
     logging.info(f"Uuendatud puudulikke kirjeid: {rows_updated}")
