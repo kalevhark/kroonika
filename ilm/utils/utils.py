@@ -26,18 +26,18 @@ from django.core.serializers.json import DjangoJSONEncoder
 from django.db.models import Sum, Count, Avg, Min, Max
 from django.test import RequestFactory
 
+import numpy as np
 import psycopg2
 from psycopg2.extras import RealDictCursor
+import pytz
+import redis
+import requests
 
 # try:
 #     from django.core.cache import cache
 #     from django.core.serializers.json import DjangoJSONEncoder
 # except:
 #     pass
-
-import pytz
-import redis
-import requests
 
 if __name__ == "__main__":
     os.environ['DJANGO_SETTINGS_MODULE'] = 'kroonika.settings'

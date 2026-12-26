@@ -1764,7 +1764,7 @@ def nighttime2(algus, l6pp):
     
     d = algus
     while d <= l6pp + timedelta(days=1): # Kõigi prognoosis esinevate kuupäevade päikeseandmed
-        sun = IlmateenistusValga.sun_moon(d)['sun']
+        sun = utils.sun_moon(d)['sun']
         jada.append({
             'from': d.replace(hour=0),
             'to': sun['dawn'],
