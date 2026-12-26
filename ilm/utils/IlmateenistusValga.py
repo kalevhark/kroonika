@@ -430,176 +430,176 @@ def add_data(failinimi):
     print(before, after)
     return before, after
 
-def longest_period_aboveandbelow(verbose=False):
-    longest_periods = {}
-    days = Ilm.objects \
-        .values('timestamp__year', 'timestamp__month', 'timestamp__day') \
-        .annotate(Avg('airtemperature'), Min('airtemperature'), Max('airtemperature')) \
-        .order_by('timestamp__year', 'timestamp__month', 'timestamp__day')
+# def longest_period_aboveandbelow(verbose=False):
+#     longest_periods = {}
+#     days = Ilm.objects \
+#         .values('timestamp__year', 'timestamp__month', 'timestamp__day') \
+#         .annotate(Avg('airtemperature'), Min('airtemperature'), Max('airtemperature')) \
+#         .order_by('timestamp__year', 'timestamp__month', 'timestamp__day')
     
     
-    if verbose:
-        print('pikim periood: päevakeskmine ei ole alla nulli')
-    period = {
-        'start_date': None,
-        'end_date': None,
-        'length': 0
-    }
-    length = 0
-    for day in days:
-        if day['airtemperature__avg'] >= 0:
-            if length == 0:
-                start_date = [day['timestamp__year'], day['timestamp__month'], day['timestamp__day']]
-                end_date = [day['timestamp__year'], day['timestamp__month'], day['timestamp__day']]
-            else:
-                end_date = [day['timestamp__year'], day['timestamp__month'], day['timestamp__day']]
-            length += 1
-            if period['length'] < length:
-                period['start_date'] = start_date
-                period['end_date'] = end_date
-                period['length'] = length
-        else:
-            length = 0
-    if verbose:
-        print(period)
-    longest_periods['above_avg_zero_longest'] = period
+#     if verbose:
+#         print('pikim periood: päevakeskmine ei ole alla nulli')
+#     period = {
+#         'start_date': None,
+#         'end_date': None,
+#         'length': 0
+#     }
+#     length = 0
+#     for day in days:
+#         if day['airtemperature__avg'] >= 0:
+#             if length == 0:
+#                 start_date = [day['timestamp__year'], day['timestamp__month'], day['timestamp__day']]
+#                 end_date = [day['timestamp__year'], day['timestamp__month'], day['timestamp__day']]
+#             else:
+#                 end_date = [day['timestamp__year'], day['timestamp__month'], day['timestamp__day']]
+#             length += 1
+#             if period['length'] < length:
+#                 period['start_date'] = start_date
+#                 period['end_date'] = end_date
+#                 period['length'] = length
+#         else:
+#             length = 0
+#     if verbose:
+#         print(period)
+#     longest_periods['above_avg_zero_longest'] = period
 
-    if verbose:
-        print('pikim periood: päevamiinumum ei ole alla nulli')
-    period = {
-        'start_date': None,
-        'end_date': None,
-        'length': 0
-    }
-    length = 0
-    for day in days:
-        if day['airtemperature__min'] >= 0:
-            if length == 0:
-                start_date = [day['timestamp__year'], day['timestamp__month'], day['timestamp__day']]
-                end_date = [day['timestamp__year'], day['timestamp__month'], day['timestamp__day']]
-            else:
-                end_date = [day['timestamp__year'], day['timestamp__month'], day['timestamp__day']]
-            length += 1
-            if period['length'] < length:
-                period['start_date'] = start_date
-                period['end_date'] = end_date
-                period['length'] = length
-        else:
-            length = 0
-    if verbose:
-        print(period)
-    longest_periods['above_min_zero_longest'] = period
+#     if verbose:
+#         print('pikim periood: päevamiinumum ei ole alla nulli')
+#     period = {
+#         'start_date': None,
+#         'end_date': None,
+#         'length': 0
+#     }
+#     length = 0
+#     for day in days:
+#         if day['airtemperature__min'] >= 0:
+#             if length == 0:
+#                 start_date = [day['timestamp__year'], day['timestamp__month'], day['timestamp__day']]
+#                 end_date = [day['timestamp__year'], day['timestamp__month'], day['timestamp__day']]
+#             else:
+#                 end_date = [day['timestamp__year'], day['timestamp__month'], day['timestamp__day']]
+#             length += 1
+#             if period['length'] < length:
+#                 period['start_date'] = start_date
+#                 period['end_date'] = end_date
+#                 period['length'] = length
+#         else:
+#             length = 0
+#     if verbose:
+#         print(period)
+#     longest_periods['above_min_zero_longest'] = period
 
-    if verbose:
-        print('pikim periood: päevakeskmine ei ole üle nulli')
-    period = {
-        'start_date': None,
-        'end_date': None,
-        'length': 0
-    }
-    length = 0
-    for day in days:
-        if day['airtemperature__avg'] < 0:
-            if length == 0:
-                start_date = [day['timestamp__year'], day['timestamp__month'], day['timestamp__day']]
-                end_date = [day['timestamp__year'], day['timestamp__month'], day['timestamp__day']]
-            else:
-                end_date = [day['timestamp__year'], day['timestamp__month'], day['timestamp__day']]
-            length += 1
-            if period['length'] < length:
-                period['start_date'] = start_date
-                period['end_date'] = end_date
-                period['length'] = length
-        else:
-            length = 0
-    if verbose:
-        print(period)
-    longest_periods['below_avg_zero_longest'] = period
+#     if verbose:
+#         print('pikim periood: päevakeskmine ei ole üle nulli')
+#     period = {
+#         'start_date': None,
+#         'end_date': None,
+#         'length': 0
+#     }
+#     length = 0
+#     for day in days:
+#         if day['airtemperature__avg'] < 0:
+#             if length == 0:
+#                 start_date = [day['timestamp__year'], day['timestamp__month'], day['timestamp__day']]
+#                 end_date = [day['timestamp__year'], day['timestamp__month'], day['timestamp__day']]
+#             else:
+#                 end_date = [day['timestamp__year'], day['timestamp__month'], day['timestamp__day']]
+#             length += 1
+#             if period['length'] < length:
+#                 period['start_date'] = start_date
+#                 period['end_date'] = end_date
+#                 period['length'] = length
+#         else:
+#             length = 0
+#     if verbose:
+#         print(period)
+#     longest_periods['below_avg_zero_longest'] = period
 
-    if verbose:
-        print('pikim periood: päevamaksimum ei ole üle nulli')
-    period = {
-        'start_date': None,
-        'end_date': None,
-        'length': 0
-    }
-    length = 0
-    for day in days:
-        if day['airtemperature__max'] < 0:
-            if length == 0:
-                start_date = [day['timestamp__year'], day['timestamp__month'], day['timestamp__day']]
-                end_date = [day['timestamp__year'], day['timestamp__month'], day['timestamp__day']]
-            else:
-                end_date = [day['timestamp__year'], day['timestamp__month'], day['timestamp__day']]
-            length += 1
-            if period['length'] < length:
-                period['start_date'] = start_date
-                period['end_date'] = end_date
-                period['length'] = length
-        else:
-            length = 0
-    if verbose:
-        print(period)
-    longest_periods['below_max_zero_longest'] = period
+#     if verbose:
+#         print('pikim periood: päevamaksimum ei ole üle nulli')
+#     period = {
+#         'start_date': None,
+#         'end_date': None,
+#         'length': 0
+#     }
+#     length = 0
+#     for day in days:
+#         if day['airtemperature__max'] < 0:
+#             if length == 0:
+#                 start_date = [day['timestamp__year'], day['timestamp__month'], day['timestamp__day']]
+#                 end_date = [day['timestamp__year'], day['timestamp__month'], day['timestamp__day']]
+#             else:
+#                 end_date = [day['timestamp__year'], day['timestamp__month'], day['timestamp__day']]
+#             length += 1
+#             if period['length'] < length:
+#                 period['start_date'] = start_date
+#                 period['end_date'] = end_date
+#                 period['length'] = length
+#         else:
+#             length = 0
+#     if verbose:
+#         print(period)
+#     longest_periods['below_max_zero_longest'] = period
 
-    return longest_periods
+#     return longest_periods
 
-def calc_month_maxmin(verbose=False):
-    qs_kuud = (
-        Ilm.objects
-        .filter(precipitations__gt=0)
-        .values('timestamp__year', 'timestamp__month')
-        .annotate(
-            Sum('precipitations'),
-            days_with_precipitation=Count('timestamp__day', distinct=True)
-        )
-    )
-    # Teeme tühja tabeli
-    ii8 = np.iinfo(np.int8) 
-    month_maxmin = {
-        month: {
-            'precipitations__sum': 0, 
-            'precipitations__sum__timestamp__year': None,
-            'days_with_precipitation': 0, 
-            'days_with_precipitation__timestamp__year': None,
-            'airtemperature_max__max': ii8.min,
-            'airtemperature_max__max__timestamp': None,
-            'airtemperature_min__min': ii8.max,
-            'airtemperature_min__min__timestamp': None,
-        } 
-        for month 
-        in range(1, 13)
-    }
-    for row in qs_kuud:
-        month = row['timestamp__month']
-        if month_maxmin[month]['precipitations__sum'] < row['precipitations__sum']:
-            month_maxmin[month]['precipitations__sum'] = row['precipitations__sum']
-            month_maxmin[month]['precipitations__sum__timestamp__year'] = row['timestamp__year']
-        if month_maxmin[month]['days_with_precipitation'] < row['days_with_precipitation']:
-            month_maxmin[month]['days_with_precipitation'] = row['days_with_precipitation']
-            month_maxmin[month]['days_with_precipitation__timestamp__year'] = row['timestamp__year']
+# def calc_month_maxmin(verbose=False):
+#     qs_kuud = (
+#         Ilm.objects
+#         .filter(precipitations__gt=0)
+#         .values('timestamp__year', 'timestamp__month')
+#         .annotate(
+#             Sum('precipitations'),
+#             days_with_precipitation=Count('timestamp__day', distinct=True)
+#         )
+#     )
+#     # Teeme tühja tabeli
+#     ii8 = np.iinfo(np.int8) 
+#     month_maxmin = {
+#         month: {
+#             'precipitations__sum': 0, 
+#             'precipitations__sum__timestamp__year': None,
+#             'days_with_precipitation': 0, 
+#             'days_with_precipitation__timestamp__year': None,
+#             'airtemperature_max__max': ii8.min,
+#             'airtemperature_max__max__timestamp': None,
+#             'airtemperature_min__min': ii8.max,
+#             'airtemperature_min__min__timestamp': None,
+#         } 
+#         for month 
+#         in range(1, 13)
+#     }
+#     for row in qs_kuud:
+#         month = row['timestamp__month']
+#         if month_maxmin[month]['precipitations__sum'] < row['precipitations__sum']:
+#             month_maxmin[month]['precipitations__sum'] = row['precipitations__sum']
+#             month_maxmin[month]['precipitations__sum__timestamp__year'] = row['timestamp__year']
+#         if month_maxmin[month]['days_with_precipitation'] < row['days_with_precipitation']:
+#             month_maxmin[month]['days_with_precipitation'] = row['days_with_precipitation']
+#             month_maxmin[month]['days_with_precipitation__timestamp__year'] = row['timestamp__year']
 
-    # Agregeeritud näitajad kuupäevade kaupa
-    days_maxmin_qs = Ilm.objects \
-        .values('timestamp__year', 'timestamp__month', 'timestamp__day') \
-        .annotate(Max('airtemperature_max'), Min('airtemperature_min'), Avg('airtemperature'), Sum('precipitations')) \
-        .order_by('timestamp__year', 'timestamp__month', 'timestamp__day')
-    for row in days_maxmin_qs:
-        month = row['timestamp__month']
-        date = datetime(row['timestamp__year'], row['timestamp__month'], row['timestamp__day'])
-        try: # TODO: Kas on võimalik, et mõni päev on ilmaandmeteta ja siis on Max ja Min väärtused None? Kui jah, siis tuleks need eraldi käsitleda
-            if month_maxmin[month]['airtemperature_max__max'] < row['airtemperature_max__max']:
-                month_maxmin[month]['airtemperature_max__max'] = row['airtemperature_max__max']
-                month_maxmin[month]['airtemperature_max__max__timestamp'] = date
-            if month_maxmin[month]['airtemperature_min__min'] > row['airtemperature_min__min']:
-                month_maxmin[month]['airtemperature_min__min'] = row['airtemperature_min__min']
-                month_maxmin[month]['airtemperature_min__min__timestamp'] = date
-        except:
-            print('Viga:', row)
-    if verbose:
-        print(month_maxmin)
+#     # Agregeeritud näitajad kuupäevade kaupa
+#     days_maxmin_qs = Ilm.objects \
+#         .values('timestamp__year', 'timestamp__month', 'timestamp__day') \
+#         .annotate(Max('airtemperature_max'), Min('airtemperature_min'), Avg('airtemperature'), Sum('precipitations')) \
+#         .order_by('timestamp__year', 'timestamp__month', 'timestamp__day')
+#     for row in days_maxmin_qs:
+#         month = row['timestamp__month']
+#         date = datetime(row['timestamp__year'], row['timestamp__month'], row['timestamp__day'])
+#         try: # TODO: Kas on võimalik, et mõni päev on ilmaandmeteta ja siis on Max ja Min väärtused None? Kui jah, siis tuleks need eraldi käsitleda
+#             if month_maxmin[month]['airtemperature_max__max'] < row['airtemperature_max__max']:
+#                 month_maxmin[month]['airtemperature_max__max'] = row['airtemperature_max__max']
+#                 month_maxmin[month]['airtemperature_max__max__timestamp'] = date
+#             if month_maxmin[month]['airtemperature_min__min'] > row['airtemperature_min__min']:
+#                 month_maxmin[month]['airtemperature_min__min'] = row['airtemperature_min__min']
+#                 month_maxmin[month]['airtemperature_min__min__timestamp'] = date
+#         except:
+#             print('Viga:', row)
+#     if verbose:
+#         print(month_maxmin)
 
-    return month_maxmin
+#     return month_maxmin
 
 
 if __name__ == '__main__':
@@ -607,6 +607,7 @@ if __name__ == '__main__':
     # (topeltklõps, must aken, IDLE's F5 vms)
     ##    run()
     STATIC_DIR = 'static/ilm/bdi/'
-    bdi = IlmateenistusData()
+    # bdi = IlmateenistusData()
     # longest_period_aboveandbelow(verbose=True)
-    calc_month_maxmin(bdi, verbose=True)
+    # calc_month_maxmin(bdi, verbose=True)
+    pass
