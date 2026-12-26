@@ -12,8 +12,8 @@ from pathlib import Path
 import sys
 
 # Set the project path 
-# project_path = "/home/ec2-user/django/kroonika"
-# sys.path.append(project_path) 
+BASE_DIR = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(BASE_DIR))
  
 # Set the DJANGO_SETTINGS_MODULE environment variable 
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "kroonika.settings") 
@@ -42,7 +42,7 @@ import psycopg2
 from psycopg2.extras import RealDictCursor
 
 try:
-    from .utils import utils
+    from ilm.utils import utils
     from ilm import views, models
 except: # kui käivitatakse lokaalselt
     from utils import utils

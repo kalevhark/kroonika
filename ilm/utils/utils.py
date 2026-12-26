@@ -2157,7 +2157,7 @@ def update_maxmin_rolling(path=''):
             conn.close()
     return
 
-def update_lasthours(path, verbose=False, hours=72):
+def update_lasthours(path, verbose=True, hours=72):
     now = datetime.now(timezone.utc)
     # Kontrollime 72 tunni andmete olemasolu, vajadusel lisame
     for hour in range(71, -1, -1): # Viimase 72 tunni andmed

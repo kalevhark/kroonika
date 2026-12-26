@@ -276,7 +276,7 @@ def _window(
         day.month, 
         day.day, 
         int(hour), 
-        # tzinfo=tz
+        tzinfo=UTC
     )
     return start.astimezone(UTC), (start + timedelta(hours=1)).astimezone(UTC)
 
@@ -405,8 +405,8 @@ def _iso(ts: Any) -> str | None:
             dt = parse(text)
         except (ValueError, TypeError):
             continue
-        # if dt.tzinfo is None:                           # API returns Estonian local time
-        #     dt = dt.replace(tzinfo=EE)
+        if dt.tzinfo is None:                           # API returns Estonian local time
+            dt = dt.replace(tzinfo=UTC)
         return dt.astimezone(UTC).isoformat(timespec="seconds")
     return str(ts)
 
