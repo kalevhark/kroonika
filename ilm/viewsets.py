@@ -7,7 +7,8 @@ from rest_framework import viewsets
 
 from .models import Ilm, Jaam
 from .serializers import IlmSerializer, JaamSerializer
-from ilm.utils.utils import get_forecasts, get_ilmateenistus_now
+# from ilm.utils.utils import get_forecasts, get_ilmateenistus_now
+from ilm.utils import utils
 
 class IlmFilter(filters.FilterSet):
     # Võimaldab API päringuid: http://18.196.203.237:8000/api/i/?m=2&y=2013&d=24&h=12
@@ -33,13 +34,13 @@ class IlmViewSet(viewsets.ModelViewSet):
     @action(detail=False)
     def forecasts(self, request):
         self.text = 'Ilmaennustus 48h'
-        forecasts = get_forecasts()
+        forecasts = utils.get_forecasts()
         return Response(forecasts)
 
     @action(detail=False)
     def now(self, request):
         self.text = 'Hetkeilm'
-        hetkeilm = get_ilmateenistus_now()
+        hetkeilm = utils.get_ilmateenistus_now()
         return Response(hetkeilm)
 
     def get_view_name(self) -> str:

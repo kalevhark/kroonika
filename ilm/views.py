@@ -33,7 +33,7 @@ from ilm.utils import (
     utils, 
     # IlmateenistusValga
 )
-import ilm.utils.ephem_util as ephem_data
+# import ilm.utils.ephem_util as ephem_data
 
 if settings.REDIS_INUSE:
     redis_client = redis.Redis(host=settings.REDIS_HOST, port=6379, db=0)
@@ -153,7 +153,7 @@ def float_or_zero(value):
 def index(request):
     # Avalehekülg, kus näidatakse 24h ilmaajalugu + 48h prognoos
     history = utils.get_ilmateenistus_history()
-    sun = ephem_data.get_sun_data()
+    sun = utils.get_sun_data()
     current_weather = utils.get_ilmateenistus_now()
     forecasts = utils.get_forecasts(hours=12)
 
@@ -1867,8 +1867,8 @@ def get_mixed_ilmateade(request):
     )
 
     # Kuu ja p2ikese seisud
-    sun_str = ephem_data.get_sun_str(d)
-    moon_str = ephem_data.get_moon_str(d)
+    sun_str = utils.get_sun_str(d)
+    moon_str = utils.get_moon_str(d)
 
     # Graafiku pealkirjad
     ilmastring_now = andmed_eelnevad24h['ilmastring']
