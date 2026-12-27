@@ -321,7 +321,7 @@ def get_maxmin_airtemperature(dt_utc):
 
 # Ilmateenistuse etteantud täistunni mõõtmise andmed APIst
 # https://ilmmicroservice.envir.ee/api_doc/
-def ilmaandmed_apist(dt, verbose=False):
+def ilmaandmed_apist(dt, verbose=True):
     """
     Tagastab etteantud dt (aware v6i naive) viimase möödunud täistunni ilmaandmed
     ilmateenistus.ee veebilehelt
