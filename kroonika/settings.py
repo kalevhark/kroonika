@@ -486,7 +486,7 @@ LOGGING = {
             'formatter': 'verbose',
         },
         'file': {
-            'level': 'WARNING',
+            'level': 'INFO',
             'class': 'logging.FileHandler',
             'filename': 'logs/kroonika_django.log',
             'formatter': 'verbose',

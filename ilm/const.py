@@ -1,3 +1,10 @@
+from datetime import timezone
+
+from django.conf import settings
+
+UTC = timezone.utc
+EST_TZ = settings.EST_TZ
+
 # Asukohtade andmete kirjeldused
 ASUKOHAD = {
     'k19': {
@@ -7,7 +14,7 @@ ASUKOHAD = {
         'url_ilmateenistus': 'https://www.ilmateenistus.ee/ilm/prognoosid/asukoha-prognoos/?coordinates=58.34972;26.78583',
         'altitude': "46",
         'lat': "58.380052",
-        'lon': "26.722116"
+        'lon': "26.722116",
     },
     'pesa12': { # Pesa 12
         "name": "Tõrvandi",
@@ -16,7 +23,7 @@ ASUKOHAD = {
         'url_ilmateenistus': 'https://www.ilmateenistus.ee/ilm/prognoosid/asukoha-prognoos/?coordinates=58.321536;26.705269',
         'altitude': "61",
         'lat': "58.32192",
-        'lon': "26.70537"
+        'lon': "26.70537",
     },
     'valgalinn': {
         "name": "Valga linn",
@@ -25,6 +32,6 @@ ASUKOHAD = {
         'url_ilmateenistus': 'https://www.ilmateenistus.ee/ilm/prognoosid/asukoha-prognoos/?coordinates=57.776678;26.030958',
         'altitude': "64",
         'lat': "57.77781",
-        'lon': "26.0473"
+        'lon': "26.0473",
     },
 }
