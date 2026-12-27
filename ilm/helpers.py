@@ -5,6 +5,7 @@ from typing import Any, Iterable
 from ephem import Observer, Sun
 import requests
 
+
 #
 # session template
 #

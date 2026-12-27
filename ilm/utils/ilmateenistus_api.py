@@ -210,7 +210,7 @@ class IlmateenistusAPI():
 
         return {
             "source": "ilmateenistus",
-            "url": resp.url,
+            # "url": resp.url,
             "retrieved_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "location": {
                 "lat": _num(self.lat) if self.lat is not None else None,
@@ -297,7 +297,8 @@ if __name__ == "__main__":
     # for h in (6, 12, 24):
     #     print(h, "h ->", get_forecast_at(data, h))
     i.get_observation_at(
-        datetime(2026, 12, 25, 12)
+        datetime(2026, 12, 25, 12),
+        verbose=True
     )
     ###
     logger.info('Done.')

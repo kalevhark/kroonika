@@ -86,6 +86,7 @@ class IlmAPI():
             # Loome uue kirje
             inserted_observation = Ilm(**observation_apist)
             inserted_observation.save()
+            print(inserted_observation.timestamp)
             # inserted_observation.station.add(station)
             msg = f"Lisatud ilmavaatlus {time}."
             logger.info(msg)
@@ -109,7 +110,6 @@ class IlmAPI():
                     print(f"Olemas {observation_time}")
                 continue
             else:
-                print(observation_time)
                 observation_apist = self.i_api.get_observation_at(observation_time, verbose=False)
                 self.insert_observation(observation_apist)
             time.sleep(0.5)

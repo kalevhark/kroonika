@@ -22,13 +22,18 @@ import time
 from typing import Any, Iterable
 
 import django
-import requests
 
 if __name__ == "__main__":
     BASE_DIR = Path(__file__).resolve().parent.parent.parent
     sys.path.insert(0, str(BASE_DIR))
     os.environ['DJANGO_SETTINGS_MODULE'] = 'kroonika.settings'
     django.setup()
+
+from django.conf import settings
+from django.core.serializers.json import DjangoJSONEncoder
+
+import redis
+import requests
 
 from ilm.const import (
     ASUKOHAD, UTC, EST_TZ
@@ -47,51 +52,15 @@ DEFAULT_HEADERS = {
     "Accept": "application/json, text/xml;q=0.9, */*;q=0.8",
     "Referer": "https://www.yr.no/en/forecast/daily-table/2-587876/Estonia/Valgamaa/Valga%20vald/Valga",
 }
-# SYMBOL_CODES = {
-#     'clearsky': '1',
-#     'cloudy': '4',
-#     'fair': '2',
-#     'fog': '15',
-#     'heavyrain': '10',
-#     'heavyrainandthunder': '11',
-#     'heavyrainshowers': '41',
-#     'heavyrainshowersandthunder': '25',
-#     'heavysleet': '48',
-#     'heavysleetandthunder': '32',
-#     'heavysleetshowers': '43',
-#     'heavysleetshowersandthunder': '27',
-#     'heavysnow': '50',
-#     'heavysnowandthunder': '34',
-#     'heavysnowshowers': '45',
-#     'heavysnowshowersandthunder': '29',
-#     'lightrain': '46',
-#     'lightrainandthunder': '30',
-#     'lightrainshowers': '40',
-#     'lightrainshowersandthunder': '24',
-#     'lightsleet': '47',
-#     'lightsleetandthunder': '31',
-#     'lightsleetshowers': '42',
-#     'lightsnow': '49',
-#     'lightsnowandthunder': '33',
-#     'lightsnowshowers': '44',
-#     'lightssleetshowersandthunder': '26',
-#     'lightssnowshowersandthunder': '28',
-#     'partlycloudy': '3',
-#     'rain': '9',
-#     'rainandthunder': '22',
-#     'rainshowers': '5',
-#     'rainshowersandthunder': '6',
-#     'sleet': '12',
-#     'sleetandthunder': '23',
-#     'sleetshowers': '7',
-#     'sleetshowersandthunder': '20',
-#     'snow': '13',
-#     'snowandthunder': '14',
-#     'snowshowers': '8',
-#     'snowshowersandthunder': '21'
-# }
 
 logger = logging.getLogger(__name__)
+
+if settings.REDIS_INUSE:
+    redis_client = redis.Redis(
+        host=settings.REDIS_HOST, 
+        port=6379, 
+        db=0
+    )
 
 # --------------------------------------------------------------------------- #
 # internals
@@ -117,12 +86,14 @@ def _normalise(payload: dict[str, Any]) -> list[dict[str, Any]]:
         precipitation_min = _num(_attr(next_1_hours['details'].get("precipitation_min", item)))
         precipitation_max = _num(_attr(next_1_hours['details'].get("precipitation_max", item)))
         # phenomenon_class = _attr(item.get("phenomen", item.get("phenomenon", item)), "className")
-        symbol_code = next_1_hours['summary']['symbol_code']
+        # symbol_code = next_1_hours['summary']['symbol_code']
 
         rows.append({
             "time": time,
             "temperature": _num(_attr(details.get("air_temperature"))),
             "precipitation": precipitation,
+            "precipitation_min": precipitation_min,
+            "precipitation_max": precipitation_max,
             "windSpeed": _num(_attr(details.get("wind_speed"))),
             "windGust": _num(_attr(details.get("wind_speed_of_gust"))),
             "windDirection": _num(_attr(details.get("wind_from_direction"))),
@@ -157,41 +128,6 @@ ts: Any # endpoint returns utc time
         return dt_loc.astimezone(UTC).isoformat(timespec="seconds")
     return str(ts)
 
-# def _iter_times(payload: dict[str, Any]) -> Iterable[dict[str, Any]]:
-#     """Find the hourly rows regardless of which wrapper the endpoint used."""
-#     for path in (
-#         ("properties", "timeseries"),
-#     ):
-#         node = _dig(payload, *path)
-#         if isinstance(node, list):
-#             return node
-#         if isinstance(node, dict):
-#             return [node]
-#     return []
-
-# def _attr(node: Any, *keys: str) -> Any:
-#     """Read the first present key from a node's @attributes (or the node itself)."""
-#     if not isinstance(node, dict):
-#         return node
-#     attrs = node.get("@attributes", node)
-#     for key in keys:
-#         if isinstance(attrs, dict) and attrs.get(key) not in (None, ""):
-#             return attrs[key]
-#     return None
-
-# def _num(value: Any) -> float | None:
-#     try:
-#         return float(str(value).replace(",", "."))
-#     except (TypeError, ValueError):
-#         return None
-    
-# def _dig(obj: Any, *path: str) -> Any:
-#     for key in path:
-#         if not isinstance(obj, dict):
-#             return None
-#         obj = obj.get(key)
-#     return obj
-
 
 class YrnoError(RuntimeError):
     """Raised when the meteogram endpoint cannot be read or parsed."""
@@ -217,6 +153,7 @@ class YrnoAPI():
         backoff: float = 1.5,
         session: requests.Session | None = None,
         raw: bool = False,
+        verbose: bool = False
     ):
         """
         Fetch the Ilmateenistus meteogram forecast and return it as JSON-ready dict.
@@ -250,49 +187,36 @@ class YrnoAPI():
             ]
         }
         """
-        params = {
-            'lat': self.lat,
-            'lon': self.lon,
-            'altitude': self.altitude
-        }
-        
-        # sess = session or requests.Session()
-        # last_exc: Exception | None = None
-        # for attempt in range(retries):
-        #     try:
-        #         resp = sess.get(
-        #             METEOGRAM_URL, 
-        #             params=params,
-        #             headers=DEFAULT_HEADERS, 
-        #             timeout=timeout
-        #         )
-        #         resp.raise_for_status()
-        #         payload = _parse_payload(resp)
-        #         break
-        #     except Exception as exc:                       # noqa: BLE001
-        #         last_exc = exc
-        #         if attempt == retries - 1:
-        #             raise YrnoError(
-        #                 f"meteogram request failed after {retries} attempts: {exc}"
-        #             ) from exc
-        #         time.sleep(backoff ** attempt)
-        # else:                                              # pragma: no cover
-        #     raise YrnoError(str(last_exc))
-
-        resp = get_payload_from_url(
-            url = METEOGRAM_URL,
-            params = params,
-            headers = DEFAULT_HEADERS,
-        )
-        
-        payload = _parse_payload(resp)
+        if settings.REDIS_INUSE and redis_client.exists(f'yrno_forecast_{self.asukoht}'):
+            forecast_jsondumps = redis_client.get(f'yrno_forecast_{self.asukoht}')
+            payload = json.loads(forecast_jsondumps)
+            if verbose:
+                print("forecast from cache")
+        else:
+            params = {
+                'lat': self.lat,
+                'lon': self.lon,
+                'altitude': self.altitude
+            }
+            resp = get_payload_from_url(
+                url = METEOGRAM_URL,
+                params = params,
+                headers = DEFAULT_HEADERS,
+            )
+            payload = _parse_payload(resp)
+            if settings.REDIS_INUSE: # salvestame andmed
+                redis_client.set(
+                    f'yrno_forecast_{self.asukoht}',
+                    json.dumps({'forecast': payload}),
+                    ex=10*60
+                )
         
         if raw:
             return payload
         
-        return {
+        forecast = {
             "source": "yr.no",
-            "url": resp.url,
+            # "url": resp.url,
             "retrieved_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "location": {
                 "lat": float(self.lat) if self.lat is not None else None,
@@ -300,13 +224,15 @@ class YrnoAPI():
             },
             "forecast": _normalise(payload),
         }
+        
+        return forecast
 
 if __name__ == "__main__":
     logger.info('Started')
     ###
     asukoht = "valgalinn"
     y = YrnoAPI(asukoht=asukoht)
-    data = y.get_forecast()
+    data = y.get_forecast(verbose = True)
     # print(json.dumps(data, ensure_ascii=False, indent=2)[:2000])
     print("Ennustused 6h, 12h, 24h:")
     for h in (6, 12, 24):
