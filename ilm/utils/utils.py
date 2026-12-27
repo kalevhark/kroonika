@@ -2159,11 +2159,17 @@ def update_maxmin_rolling(path=''):
 
 def update_lasthours(path, verbose=True, hours=72):
     now = datetime.now(timezone.utc)
+    start = datetime(
+        now.year,
+        now.month,
+        now.day,
+        now.hour,
+        tzinfo=timezone.utc
+    )
     # Kontrollime 72 tunni andmete olemasolu, vajadusel lisame
     for hour in range(71, -1, -1): # Viimase 72 tunni andmed
-        observation_time = now - timedelta(hours=hour)
+        observation_time = start - timedelta(hours=hour)
         observation = check_observation_exists(observation_time, path)
-        # print(observation_time, end=': ')
         if not observation:
             ilm_observation_veebist = ilmaandmed_apist(observation_time)
             if ilm_observation_veebist:
@@ -2174,7 +2180,6 @@ def update_lasthours(path, verbose=True, hours=72):
                 if verbose:
                     print(f'{observation_time} uuendamine ebaõnnestus')
         else:
-            # print('olemas.')
             pass
 
 def update_forecast_logs(path='', verbose=False):

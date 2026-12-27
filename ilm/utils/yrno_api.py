@@ -22,6 +22,7 @@ import time
 from typing import Any, Iterable
 
 import django
+from django.conf import settings
 
 if __name__ == "__main__":
     BASE_DIR = Path(__file__).resolve().parent.parent.parent
@@ -29,8 +30,11 @@ if __name__ == "__main__":
     os.environ['DJANGO_SETTINGS_MODULE'] = 'kroonika.settings'
     django.setup()
 
-from django.conf import settings
-from django.core.serializers.json import DjangoJSONEncoder
+    logging.basicConfig(
+        level=logging.INFO,
+        filename=settings.LOGGING['handlers']['file']['filename'],
+        format=settings.LOGGING['formatters']['verbose']['format'],
+    )
 
 import redis
 import requests
@@ -187,8 +191,11 @@ class YrnoAPI():
             ]
         }
         """
-        if settings.REDIS_INUSE and redis_client.exists(f'yrno_forecast_{self.asukoht}'):
-            forecast_jsondumps = redis_client.get(f'yrno_forecast_{self.asukoht}')
+        url = METEOGRAM_URL
+        redis_topic = f'{url}_{self.asukoht}'
+
+        if settings.REDIS_INUSE and redis_client.exists(redis_topic):
+            forecast_jsondumps = redis_client.get(redis_topic)
             payload = json.loads(forecast_jsondumps)
             if verbose:
                 print("forecast from cache")
@@ -199,14 +206,14 @@ class YrnoAPI():
                 'altitude': self.altitude
             }
             resp = get_payload_from_url(
-                url = METEOGRAM_URL,
+                url = url,
                 params = params,
                 headers = DEFAULT_HEADERS,
             )
             payload = _parse_payload(resp)
             if settings.REDIS_INUSE: # salvestame andmed
                 redis_client.set(
-                    f'yrno_forecast_{self.asukoht}',
+                    redis_topic,
                     json.dumps({'forecast': payload}),
                     ex=10*60
                 )

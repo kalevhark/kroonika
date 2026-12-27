@@ -17,6 +17,7 @@ import time
 from typing import Any, Iterable
 
 import django
+from django.conf import settings
 from django.db.models import Sum, Count, Avg, Min, Max
 
 if __name__ == "__main__":
@@ -24,6 +25,13 @@ if __name__ == "__main__":
     sys.path.insert(0, str(BASE_DIR))
     os.environ['DJANGO_SETTINGS_MODULE'] = 'kroonika.settings'
     django.setup()
+
+    logging.basicConfig(
+        level=logging.INFO,
+        filename=settings.LOGGING['handlers']['file']['filename'],
+        format=settings.LOGGING['formatters']['verbose']['format'],
+    )
+
 
 from ilm.const import (
     ASUKOHAD, UTC, EST_TZ

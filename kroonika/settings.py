@@ -474,9 +474,11 @@ LOGGING = {
     'disable_existing_loggers': False,
     'formatters': {
         'verbose': {
-            'format': '{asctime} {levelname:8s} {name:15s} {message}',
+            # 'format': '{asctime} {levelname:8s} {name:15s} {message}',
+            'format': '%(asctime)s %(levelname)-8s %(module)-10s %(name)-15s %(message)s',
             'datefmt': '%Y-%m-%d %H:%M:%S',
-            'style': '{',
+            # 'style': '{',
+            'style': '%',
         },
     },
     'handlers': {

@@ -22,13 +22,22 @@ import time
 from typing import Any, Iterable
 
 import django
-import requests
+from django.conf import settings
 
 if __name__ == "__main__":
     BASE_DIR = Path(__file__).resolve().parent.parent.parent
     sys.path.insert(0, str(BASE_DIR))
     os.environ['DJANGO_SETTINGS_MODULE'] = 'kroonika.settings'
     django.setup()
+
+    logging.basicConfig(
+        level=logging.INFO,
+        filename=settings.LOGGING['handlers']['file']['filename'],
+        format=settings.LOGGING['formatters']['verbose']['format'],
+    )
+
+import redis
+import requests
 
 from ilm.const import (
     ASUKOHAD, UTC, EST_TZ
@@ -57,6 +66,13 @@ PHENOMEN_ICONS_24H = [ # ilmaikoon samasugune p2eval ja öösel
 ]
 
 logger = logging.getLogger(__name__)
+
+if settings.REDIS_INUSE:
+    redis_client = redis.Redis(
+        host=settings.REDIS_HOST, 
+        port=6379, 
+        db=0
+    )
 
 # --------------------------------------------------------------------------- #
 # internals
@@ -190,18 +206,34 @@ class IlmateenistusAPI():
         ]
         }
         """
-        
-        params: dict[str, Any] = {
-            "lang": lang,
-            "coordinates": f"{_num(self.lat):.5f};{_num(self.lon):.5f}"
-        }
-        
-        resp = get_payload_from_url(
-            url = METEOGRAM_URL,
-            params = params,
-            headers = DEFAULT_HEADERS,
-        )
-        payload = _parse_payload(resp)
+        url = METEOGRAM_URL
+        redis_topic = f'{url}_{self.asukoht}'
+
+        if settings.REDIS_INUSE and redis_client.exists(redis_topic):
+            forecast_jsondumps = redis_client.get(redis_topic)
+            payload = json.loads(forecast_jsondumps)
+            if verbose:
+                print("forecast from cache")
+        else:
+            params: dict[str, Any] = {
+                "lang": lang,
+                "coordinates": f"{_num(self.lat):.5f};{_num(self.lon):.5f}"
+            }
+            
+            resp = get_payload_from_url(
+                url = url,
+                params = params,
+                headers = DEFAULT_HEADERS,
+            )
+            payload = _parse_payload(resp)
+
+            if settings.REDIS_INUSE: # salvestame andmed
+                redis_client.set(
+                    redis_topic,
+                    json.dumps({'forecast': payload}),
+                    ex=10*60
+                )
+
         if verbose:
             print(payload)
 
