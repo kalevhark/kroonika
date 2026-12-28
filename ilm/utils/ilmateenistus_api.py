@@ -302,9 +302,10 @@ class IlmateenistusAPI():
             'airpressure': _num(data_observation['qffins']), # Õhurõhk merepinnal
             'airpressure_delta': _num(data_observation['qffmuutus']), # Õhurõhk merepinnal
             'winddirection': _num(data_observation['wd10ma']), # Tuule suund, 10 m valdav kraad
+            'windspeed': _num(data_observation['ws10ma']), # Tuule kiirus 10 min avg
             'windspeedmax': _num(data_observation['ws1hx']), # Tuule kiirus, 1 h maksimum
-            'cloudiness': data_observation['ccins'], # Üldpilvisus 1 m avg manuaalvaatlus
-            'phenomenon': data_observation['pw15maEst'], # Tuule kiirus, 1 h maksimum
+            'cloudiness': _num(data_observation['ccins']), # Üldpilvisus 1 m avg manuaalvaatlus
+            'phenomenon': data_observation['pw15maEst'], # Nähtus 15 min avg Est
             'phenomenon_observer': data_observation['pwm15maEst'], # Nähtus 15 min avg manuaalvaatlus Est
             'precipitations': _num(data_observation['pr1hs']), # Sademed, 1 h summa (näha kodukal)
             'visibility': _num(data_observation['vis1ma']), # Nähtavuskaugus, 1 m keskmine
@@ -329,7 +330,7 @@ if __name__ == "__main__":
     # for h in (6, 12, 24):
     #     print(h, "h ->", get_forecast_at(data, h))
     i.get_observation_at(
-        datetime(2026, 12, 25, 12),
+        datetime(2026, 12, 28, 12),
         verbose=True
     )
     ###

@@ -873,8 +873,8 @@ if __name__ == '__main__':
     # TODO: probleem järgmisel real
     # rows_missing = utils.update_missing_observations(path, days=days, verbose=verbose)
     # logging.info(f"Uuendatud puuduvaid kirjeid: {rows_missing}")
-    utils.update_lasthours(path, verbose, hours=72)
-    logging.info(f"Viimase 72 tunni andmete kontroll ja uuendamine lõpetatud")
+    # utils.update_lasthours(path, verbose, hours=72)
+    # logging.info(f"Viimase 72 tunni andmete kontroll ja uuendamine lõpetatud")
 
     # Tabelid mahukate arvutuste jaoks
     utils.update_maxmin_rolling(path)

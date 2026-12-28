@@ -176,7 +176,7 @@ if __name__ == "__main__":
     logger.info('Started')
     ###
     ilm_api = IlmAPI()
-    # ilm_api.update_lasthours(verbose=True)
-    ilm_api.get_lastobservations_data()
+    ilm_api.update_lasthours(verbose=True)
+    # ilm_api.get_lastobservations_data()
     ###
     logger.info('Done.')
