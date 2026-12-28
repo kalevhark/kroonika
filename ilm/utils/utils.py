@@ -856,7 +856,7 @@ class Ilmateenistus():
     def viimase24h_andmed(self, jaam, hetke_aeg):
         d = pytz.timezone('Europe/Tallinn').localize(datetime.now())
         # tunniloendur
-        algus = hetke_aeg - timedelta(hours=23)
+        algus = d - timedelta(hours=23)
         # andmeloendid
         temperature = []
         symbol = []
