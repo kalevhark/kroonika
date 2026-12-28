@@ -4,6 +4,7 @@ import django_filters
 from django_filters import rest_framework as filters
 
 from rest_framework import viewsets
+from rest_framework.response import Response
 
 from .models import Ilm, Jaam
 from .serializers import IlmSerializer, JaamSerializer
@@ -22,6 +23,15 @@ class IlmFilter(filters.FilterSet):
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
+from datetime import timedelta
+
+from django.shortcuts import get_object_or_404
+from django.utils import timezone
+from rest_framework.decorators import api_view
+from rest_framework.response import Response
+
+from .models import Ilm, Jaam
+from .serializers import IlmChartSerializer
 
 class IlmViewSet(viewsets.ModelViewSet):
     queryset = Ilm.objects.all().order_by('-timestamp')
@@ -30,6 +40,30 @@ class IlmViewSet(viewsets.ModelViewSet):
     filter_backends = (filters.DjangoFilterBackend,)
     filterset_class = IlmFilter
     text = ''
+
+    @action(detail=False)
+    def chart(self, request):
+        station = get_object_or_404(Jaam, pk=1)
+        end = timezone.now()
+        start = end - timedelta(hours=24)
+    
+        observations = (
+            Ilm.objects.filter(
+                station=station,
+                timestamp__gt=start,
+                timestamp__lte=end,
+            )
+            .only("timestamp", *IlmChartSerializer.line_fields,
+                    "windspeed", "winddirection")
+            .order_by("timestamp", "pk")
+        )
+    
+        return Response({
+            "station": station.name,
+            "start": int(start.timestamp() * 1000),
+            "end": int(end.timestamp() * 1000),
+            "data": IlmChartSerializer(observations).data,
+        })
 
     @action(detail=False)
     def forecasts(self, request):

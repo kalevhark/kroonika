@@ -1,0 +1,67 @@
+{% extends "ilm/ilm_base.html" %}
+{% load static %}
+{% load ilm_extras %}
+
+{% block stylesheet %}
+  {#  <link rel="stylesheet" href="https://unpkg.com/tailwindcss@next/dist/tailwind.min.css">#}
+  <link href="https://unpkg.com/tailwindcss@^2/dist/tailwind.min.css" rel="stylesheet">
+{% endblock %}
+
+{% block javascript %}
+<script src="{% static 'ilm/js/swiped-events.js' %}"></script>
+<script src="{% static 'ilm/js/ilm_mixed_ilmateade.js' %}"></script>
+<script src="{% static 'ilm/js/ilm_mixed_ilmateade_mobile.js' %}"></script>
+{% endblock %}
+
+{% block content %}
+  <div id="ilm-chart" data-url="/api/i/chart/"></div>
+
+  <script>
+    const container = document.getElementById("ilm-chart");
+
+    chart = Highcharts.chart(container, {
+        title: { text: "Ilmavaatlused - viimased 24 tundi" },
+        time: { timezone: "Europe/Tallinn" },
+        xAxis: { type: "datetime" },
+        yAxis: [
+            { title: { text: "Õhutemperatuur (°C)" } },
+            { title: { text: "Õhurõhk (hPa)" }, opposite: true },
+            { title: { text: "Sademed (mm)" }, opposite: true, min: 0 }
+        ],
+        series: [
+            { id: "airtemperature", type: "line", name: "Õhutemperatuur",
+              yAxis: 0, tooltip: { valueSuffix: " °C" }, data: [] },
+            { id: "airpressure", type: "line", name: "Õhurõhk",
+              yAxis: 1, tooltip: { valueSuffix: " hPa" }, data: [] },
+            { id: "precipitations", type: "line", name: "Sademed",
+              yAxis: 2, tooltip: { valueSuffix: " mm" }, data: [] },
+            { id: "wind", type: "windbarb", name: "Tuul", data: [] }
+        ]
+    });
+
+    async function refreshChart() {
+        try {
+            const response = await fetch(container.dataset.url, {
+                headers: { Accept: "application/json" }
+            });
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
+            const { station, start, end, data } = await response.json();
+            chart.setTitle({ text: `${station} – viimased 24 tundi` }, undefined, false);
+            chart.xAxis[0].setExtremes(start, end, false);
+
+            for (const [id, points] of Object.entries(data)) {
+                chart.get(id).setData(points, false);
+            }
+            chart.redraw();
+        } catch (error) {
+            console.error("Ilmaandmete laadimine ebaõnnestus:", error);
+        } finally {
+            setTimeout(refreshChart, 5 * 60 * 1000);
+        }
+    }
+
+    refreshChart();
+  </script>
+
+{% endblock %}

@@ -28,7 +28,7 @@ from django.http import HttpResponse, JsonResponse
 from django.shortcuts import render
 
 from ilm.forms import NameForm
-from ilm.models import Ilm
+from ilm.models import Ilm, Jaam
 from ilm.utils import (
     utils, 
     # IlmateenistusValga
@@ -2537,5 +2537,12 @@ def maxmin(request) -> HttpResponse:
         context
     )
 
-
-
+def chart(request) -> HttpResponse:
+    context = {
+        'station': Jaam.objects.first()
+    }
+    return render(
+        request,
+        'ilm/chart24h.html',
+        context
+    )

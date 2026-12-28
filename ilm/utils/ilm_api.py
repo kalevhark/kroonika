@@ -122,11 +122,61 @@ class IlmAPI():
                 self.insert_observation(observation_apist)
             time.sleep(0.5)
 
+    # def mitutundi(
+    #     self, 
+    #     algus: datetime, 
+    #     l6pp: datetime
+    # ) -> float:
+    #     """Tagastab kahe kuupäeva vahe tundides"""
+    #     return (l6pp-algus).days * 24 + (l6pp-algus).seconds/3600
+    
+    def get_lastobservations_data(
+        jaam: str = 'Valga',
+        # utc_date: datetime = datetime.now(UTC),
+        hours: int = 24,
+        verbose: bool = True
+    ) -> dict:
+        """
+        get back last hours observations plus observation now
+        """
+        station = Jaam.objects.get(name='Valga')
+        utc_date = datetime.now(UTC)
+        start_date = utc_date - timedelta(hours=(hours+1))
+        ilm_last_hours = (
+            Ilm.objects.filter(station=station, timestamp__range=(start_date, utc_date))
+                .distinct("timestamp") # Kui andmebaasi on tekkinud korduvad kirjed
+        )
+        # Graafiku nullpunktist tundide arv
+        mitutundi = lambda algus, l6pp : (l6pp-algus).days * 24 + (l6pp-algus).seconds/3600
+        temperatures, windbarbs, symbols, airpressures, precipitations = [], [], [], [], []
+        for hour in ilm_last_hours:
+            tund = mitutundi(hour.timestamp, utc_date)
+            temperatures.append([tund, hour.airtemperature])
+            windbarbs.append([
+                hour.windspeed, hour.winddirection
+            ])
+            # symbols.append(ilman2htus_yrnosymboliks(hour['phenomenon'], hour['timestamp']))
+            airpressures.append([tund, hour.airpressure])
+            precipitations.append([tund, hour.precipitations])
+
+        andmed = {
+            'airtemperatures': temperatures,
+            'symbols': symbols,
+            'windbarbs': windbarbs,
+            'airpressures': airpressures,
+            'precipitations': precipitations,
+            'ilmastring': '' # TODO
+        }
+        if verbose:
+            print(andmed)
+        return andmed
+
 
 if __name__ == "__main__":
     logger.info('Started')
     ###
     ilm_api = IlmAPI()
-    ilm_api.update_lasthours(verbose=True)
+    # ilm_api.update_lasthours(verbose=True)
+    ilm_api.get_lastobservations_data()
     ###
     logger.info('Done.')

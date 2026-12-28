@@ -865,14 +865,14 @@ if __name__ == '__main__':
 
     logging.info(f"Alustame ilmaennustuste logi ja kvaliteedi arvutustega.")
     # Kustutame duplikaatread
-    rows_deleted = utils.delete_duplicate_observations(path, verbose)
-    logging.info(f"Duplikaatide kustutamine lõpetatud, kustutatud kirjeid: {rows_deleted}")
+    # rows_deleted = utils.delete_duplicate_observations(path, verbose)
+    # logging.info(f"Duplikaatide kustutamine lõpetatud, kustutatud kirjeid: {rows_deleted}")
     # Täiendame puudulikke kirjeid
-    rows_updated = utils.update_uncomplete_observations(path, days=days, verbose=verbose)
-    logging.info(f"Uuendatud puudulikke kirjeid: {rows_updated}")
+    # rows_updated = utils.update_uncomplete_observations(path, days=days, verbose=verbose)
+    # logging.info(f"Uuendatud puudulikke kirjeid: {rows_updated}")
     # TODO: probleem järgmisel real
-    rows_missing = utils.update_missing_observations(path, days=days, verbose=verbose)
-    logging.info(f"Uuendatud puuduvaid kirjeid: {rows_missing}")
+    # rows_missing = utils.update_missing_observations(path, days=days, verbose=verbose)
+    # logging.info(f"Uuendatud puuduvaid kirjeid: {rows_missing}")
     utils.update_lasthours(path, verbose, hours=72)
     logging.info(f"Viimase 72 tunni andmete kontroll ja uuendamine lõpetatud")
 

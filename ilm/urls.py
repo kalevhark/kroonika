@@ -20,5 +20,6 @@ urlpatterns = [
     path('container_history_p2ev/', views.container_history_p2ev, name='container_history_p2ev'),
     path('container_history_p2evad/', views.container_history_p2evad, name='container_history_p2evad'),
     path('container_history_aastad/', views.container_history_aastad, name='container_history_aastad'),
+    path("chart/", views.chart, name="ilm-chart-24h"),
     # path('pyimage/', PyImageView.as_view(), name='pyimage_view'),
 ]
