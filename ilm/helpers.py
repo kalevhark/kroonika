@@ -47,12 +47,14 @@ def get_payload_from_url(
 def _get_observer(
     time: datetime # tz utc
 ) -> Observer:
-    LON, LAT, ELEV = '26:3:30.23', '57:46:13.08', 75 # TODO: get from const or param 
+    LON, LAT, ELEV = '26:3:30.23', '57:46:13.08', 75 # TODO: get from const or param
+    HORIZON = '-6' # Civil twilight uses the value –6 degrees.
     # date_utc = date_loc.astimezone(utc)
     observer = Observer()
     observer.lon = LON
     observer.lat = LAT
     observer.elevation = ELEV
+    observer.horizon = HORIZON
     observer.date = time
     return observer
 
@@ -77,12 +79,13 @@ def get_precipitation_color(
     precipitation: float
 ) -> str:
     """for intensivity color schema"""
-    if precipitation > 2:
-        return 'heavy'
-    elif precipitation > 1:
-        return 'moderate'
-    elif precipitation > 0:
-        return 'light'
+    if type(precipitation) in (int, float):
+        if precipitation > 2:
+            return 'heavy'
+        elif precipitation > 1:
+            return 'moderate'
+        elif precipitation > 0:
+            return 'light'
     return 'none'
 
 def get_forecast_at(

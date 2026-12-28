@@ -20,44 +20,276 @@
     const container = document.getElementById("ilm-chart");
 
     chart = Highcharts.chart(container, {
-        title: { text: "Ilmavaatlused - viimased 24 tundi" },
-        time: { timezone: "Europe/Tallinn" },
-        xAxis: { type: "datetime" },
-        yAxis: [
-            { title: { text: "Õhutemperatuur (°C)" } },
-            { title: { text: "Õhurõhk (hPa)" }, opposite: true },
-            { title: { text: "Sademed (mm)" }, opposite: true, min: 0 }
-        ],
-        series: [
-            { id: "airtemperature", type: "line", name: "Õhutemperatuur",
-              yAxis: 0, tooltip: { valueSuffix: " °C" }, data: [] },
-            { id: "airpressure", type: "line", name: "Õhurõhk",
-              yAxis: 1, tooltip: { valueSuffix: " hPa" }, data: [] },
-            { id: "precipitations", type: "line", name: "Sademed",
-              yAxis: 2, tooltip: { valueSuffix: " mm" }, data: [] },
-            { id: "wind", type: "windbarb", name: "Tuul", data: [] }
-        ]
+      title: { text: "Ilmavaatlused - viimased 24 tundi" },
+      time: { timezone: "Europe/Tallinn" },
+      plotOptions: {
+        series: {
+            pointPadding: 0,
+            groupPadding: 0,
+            borderWidth: 0,
+            shadow: false,
+        },
+        windbarb: {
+            lineWidth: 1,
+            vectorLength: 15,
+            tooltip: {
+                valueSuffix: ' m/s'
+            }
+        },
+        column: {
+            stacking: 'normal',
+        }
+      },
+      xAxis: { 
+        type: "datetime" ,
+        gridLineWidth: 1,
+        gridLineColor: '#F0F0F0',
+        crosshair: true
+      },
+      yAxis: [
+        { title: { text: "Õhutemperatuur (°C)" } },
+        { title: { text: "Õhurõhk (hPa)" }, opposite: true },
+        { title: { text: "Sademed (mm)" }, opposite: true, min: 0 }
+      ],
+      series: [
+          { 
+            id: "last24h_ilmateenistus_airtemperature", 
+            type: "spline", 
+            name: "Õhutemperatuur",
+            yAxis: 0, 
+            tooltip: { valueSuffix: " °C" }, 
+            data: [],
+            marker: {
+              enabled: false,
+              states: {
+                hover: {
+                  enabled: true
+                }
+              }
+            },
+            tooltip: {
+              valueSuffix: '°C'
+            },
+            zIndex: 1,
+            color: '#FF3333',
+            negativeColor: '#48AFE8'
+          },
+          { 
+            id: "last24h_ilmateenistus_airpressure", 
+            type: "spline", 
+            name: "Õhurõhk",
+            yAxis: 1, 
+            tooltip: { valueSuffix: " hPa" }, 
+            data: [],
+            color: '#90ed7d',
+            marker: {
+              enabled: false
+            },
+            zIndex: 2,
+            shadow: false,
+            tooltip: {
+              valueSuffix: ' hPa'
+            },
+            lineWidth : 2, 
+            dashStyle: 'solid',
+          },
+          { 
+            id: "last24h_ilmateenistus_precipitations", 
+            type: "line", 
+            name: "Sademed",
+            yAxis: 2, 
+            tooltip: { valueSuffix: " mm" }, 
+            data: [],
+            type: 'column',
+            color: '#68CFE8',
+            groupPadding: 0,
+            pointPadding: 0,
+            grouping: false,
+            dataLabels: {
+              enabled: true,
+              style: {
+                fontSize: '8px',
+              }
+            },
+            lineWidth : 2, 
+            showInLegend: false
+          },
+          { id: "last24h_ilmateenistus_wind", type: "windbarb", name: "Tuul", data: [] },
+          // next48h series ilmateenistus
+          { 
+          id: "next48h_ilmateenistus_airtemperature", 
+          type: "spline", 
+          name: "Õhutemperatuur",
+          yAxis: 0, 
+          tooltip: { valueSuffix: " °C" }, 
+          data: [],
+          marker: {
+            enabled: false,
+            states: {
+              hover: {
+                enabled: true
+              }
+            }
+          },
+          tooltip: {
+            valueSuffix: '°C'
+          },
+          zIndex: 1,
+          color: '#FF3333',
+          negativeColor: '#48AFE8',
+          dashStyle: 'dash',
+        },
+        { 
+          id: "next48h_ilmateenistus_airpressure", 
+          type: "spline", 
+          name: "Õhurõhk",
+          yAxis: 1, 
+          tooltip: { valueSuffix: " hPa" }, 
+          data: [],
+          color: '#90ed7d',
+          marker: {
+            enabled: false
+          },
+          zIndex: 2,
+          shadow: false,
+          tooltip: {
+            valueSuffix: ' hPa'
+          },
+          lineWidth : 2, 
+          dashStyle: 'dash',
+        },
+        { 
+          id: "next48h_ilmateenistus_precipitations", 
+          type: "line", 
+          name: "Sademed",
+          yAxis: 2, 
+          tooltip: { valueSuffix: " mm" }, 
+          data: [],
+          type: 'column',
+          color: '#68CFE8',
+          groupPadding: 0,
+          pointPadding: 0,
+          grouping: false,
+          dataLabels: {
+            enabled: true,
+            style: {
+              fontSize: '8px',
+            }
+          },
+          lineWidth : 2, 
+          showInLegend: false
+        },
+        { id: "next48h_ilmateenistus_wind", type: "windbarb", name: "Tuul", data: [] },
+        // next 48h yr.no
+        { 
+          id: "next48h_yrno_airtemperature", 
+          type: "spline", 
+          name: "Õhutemperatuur",
+          yAxis: 0, 
+          tooltip: { valueSuffix: " °C" }, 
+          data: [],
+          marker: {
+            enabled: false,
+            states: {
+              hover: {
+                enabled: true
+              }
+            }
+          },
+          tooltip: {
+            valueSuffix: '°C'
+          },
+          zIndex: 1,
+          color: '#FF3333',
+          negativeColor: '#48AFE8',
+          dashStyle: 'shortdot',
+        },
+        { 
+          id: "next48h_yrno_airpressure", 
+          type: "spline", 
+          name: "Õhurõhk",
+          yAxis: 1, 
+          tooltip: { valueSuffix: " hPa" }, 
+          data: [],
+          color: '#90ed7d',
+          marker: {
+            enabled: false
+          },
+          zIndex: 2,
+          shadow: false,
+          tooltip: {
+            valueSuffix: ' hPa'
+          },
+          lineWidth : 2, 
+          dashStyle: 'shortdot',
+          
+        },
+        { 
+          id: "next48h_yrno_precipitations", 
+          type: "line", 
+          name: "Sademed",
+          yAxis: 2, 
+          tooltip: { valueSuffix: " mm" }, 
+          data: [],
+          type: 'column',
+          color: '#68CFE8',
+          groupPadding: 0,
+          pointPadding: 0,
+          grouping: false,
+          dataLabels: {
+            enabled: true,
+            style: {
+              fontSize: '8px',
+            }
+          },
+          lineWidth : 2, 
+          showInLegend: false
+        },
+        { id: "next48h_yrno_wind", type: "windbarb", name: "Tuul", data: [] },
+      ]
     });
 
     async function refreshChart() {
         try {
-            const response = await fetch(container.dataset.url, {
-                headers: { Accept: "application/json" }
-            });
-            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          const response = await fetch(container.dataset.url, {
+              headers: { Accept: "application/json" }
+          });
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
 
-            const { station, start, end, data } = await response.json();
-            chart.setTitle({ text: `${station} – viimased 24 tundi` }, undefined, false);
-            chart.xAxis[0].setExtremes(start, end, false);
-
-            for (const [id, points] of Object.entries(data)) {
-                chart.get(id).setData(points, false);
-            }
-            chart.redraw();
+          const { station, start, now, data, daylight_plot_bands } = await response.json();
+          chart.setTitle({ text: `${station} – viimased 24 tundi` }, undefined, false);
+          // chart area initial size
+          chart.xAxis[0].setExtremes(
+            daylight_plot_bands[0]["from"], 
+            daylight_plot_bands.findLast((element) => element !== undefined )["to"], 
+            false
+          );
+          // daylight indication
+          daylight_plot_bands.forEach((element) => chart.xAxis[0].addPlotBand(element));
+          chart.xAxis[0].addPlotLine({
+            value: now,
+            label: {
+              text: now,
+              style: {
+                color: 'gray',
+                fontSize: "10px",
+                format: {value: "%d.%m"}
+              }
+            },
+            color: 'gray',
+            dashStyle: 'Dot',
+            width: 2,
+            zIndex: 3
+          })
+          for (const [id, points] of Object.entries(data)) {
+            console.log(id);
+            chart.get(id).setData(points, false);
+          }
+          chart.redraw();
         } catch (error) {
-            console.error("Ilmaandmete laadimine ebaõnnestus:", error);
+          console.error("Ilmaandmete laadimine ebaõnnestus:", error);
         } finally {
-            setTimeout(refreshChart, 5 * 60 * 1000);
+          setTimeout(refreshChart, 5 * 60 * 1000);
         }
     }
 

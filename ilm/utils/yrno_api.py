@@ -87,21 +87,21 @@ def _normalise(payload: dict[str, Any]) -> list[dict[str, Any]]:
         time = _iso(ts)
         details = item['data']['instant'].get('details')
         precipitation = _num(_attr(next_1_hours['details'].get("precipitation_amount", item)))
-        precipitation_min = _num(_attr(next_1_hours['details'].get("precipitation_min", item)))
-        precipitation_max = _num(_attr(next_1_hours['details'].get("precipitation_max", item)))
+        precipitation_min = _num(_attr(next_1_hours['details'].get("precipitation_amount_min", item)))
+        precipitation_max = _num(_attr(next_1_hours['details'].get("precipitation_amount_max", item)))
         # phenomenon_class = _attr(item.get("phenomen", item.get("phenomenon", item)), "className")
         # symbol_code = next_1_hours['summary']['symbol_code']
 
         rows.append({
             "time": time,
-            "temperature": _num(_attr(details.get("air_temperature"))),
-            "precipitation": precipitation,
-            "precipitation_min": precipitation_min,
-            "precipitation_max": precipitation_max,
+            "airtemperature": _num(_attr(details.get("air_temperature"))),
+            "precipitations": precipitation,
+            "precipitations_min": precipitation_min,
+            "precipitations_max": precipitation_max,
             "windSpeed": _num(_attr(details.get("wind_speed"))),
             "windGust": _num(_attr(details.get("wind_speed_of_gust"))),
             "windDirection": _num(_attr(details.get("wind_from_direction"))),
-            "pressure": _num(_attr(details.get("air_pressure_at_sea_level"))),
+            "airpressure": _num(_attr(details.get("air_pressure_at_sea_level"))),
             "phenomenon": _attr(next_1_hours['summary'].get("symbol_code")),
             # "phenomenon_class": phenomenon_class,
             "symbol": _attr(next_1_hours['summary'].get("symbol_code")),
@@ -239,8 +239,11 @@ if __name__ == "__main__":
     ###
     asukoht = "valgalinn"
     y = YrnoAPI(asukoht=asukoht)
-    data = y.get_forecast(verbose = True)
-    # print(json.dumps(data, ensure_ascii=False, indent=2)[:2000])
+    data = y.get_forecast(
+        verbose = True,
+        # raw = True
+    )
+    print(json.dumps(data, ensure_ascii=False, indent=2)[:4000])
     print("Ennustused 6h, 12h, 24h:")
     for h in (6, 12, 24):
         print(h, "h ->", get_forecast_at(data, h))

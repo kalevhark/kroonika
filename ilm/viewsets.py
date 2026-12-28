@@ -33,6 +33,10 @@ from rest_framework.response import Response
 from .models import Ilm, Jaam
 from .serializers import IlmChartSerializer
 
+from ilm.utils import ephem_api
+from ilm.utils import ilmateenistus_api
+from ilm.utils import yrno_api
+
 class IlmViewSet(viewsets.ModelViewSet):
     queryset = Ilm.objects.all().order_by('-timestamp')
     serializer_class = IlmSerializer
@@ -44,25 +48,41 @@ class IlmViewSet(viewsets.ModelViewSet):
     @action(detail=False)
     def chart(self, request):
         station = get_object_or_404(Jaam, pk=1)
-        end = timezone.now()
-        start = end - timedelta(hours=24)
+        now = timezone.now()
+        start = now - timedelta(hours=24)
     
         observations = (
             Ilm.objects.filter(
                 station=station,
                 timestamp__gt=start,
-                timestamp__lte=end,
+                timestamp__lte=now,
             )
             .only("timestamp", *IlmChartSerializer.line_fields,
-                    "windspeed", "winddirection")
+                    "windspeed", "winddirection", "phenomenon")
             .order_by("timestamp", "pk")
         )
-    
+
+        ilmateenistus = ilmateenistus_api.IlmateenistusAPI()
+        yrno = yrno_api.YrnoAPI()
+
+        forecasts = {
+            'ilmateenistus': ilmateenistus.get_forecast(),
+            'yrno': yrno.get_forecast()
+        }        
+
+        data = IlmChartSerializer(
+            {
+                'observations': observations,
+                'forecasts': forecasts
+            }
+        ).data
+
         return Response({
             "station": station.name,
             "start": int(start.timestamp() * 1000),
-            "end": int(end.timestamp() * 1000),
-            "data": IlmChartSerializer(observations).data,
+            "now": int(now.timestamp() * 1000),
+            "data": data,
+            "daylight_plot_bands": ephem_api.plot_bands(now)
         })
 
     @action(detail=False)

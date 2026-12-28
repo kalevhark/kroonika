@@ -107,13 +107,13 @@ def _normalise(payload: dict[str, Any]) -> list[dict[str, Any]]:
 
         rows.append({
             "time": time,
-            "temperature": _num(_attr(item.get("temperature"))),
-            "precipitation": precipitation,
-            "windSpeed": _num(_attr(item.get("windSpeed"))),
-            "windGust": _num(_attr(item.get("windGust"))),
-            "windDirection": _num(_attr(item.get("windDirection"))),
-            "pressure": _num(_attr(item.get("pressure"))),
-            "phenomenon": _attr(item.get("phenomen")),
+            "airtemperature": _num(_attr(item.get("temperature"), "value")),
+            "precipitations": precipitation,
+            "windSpeed": _num(_attr(item.get("windSpeed"), "mps")),
+            "windGust": _num(_attr(item.get("windGust"), "mps")),
+            "windDirection": _num(_attr(item.get("windDirection"), "deg")),
+            "airpressure": _num(_attr(item.get("pressure"), "value")),
+            "phenomenon": _attr(item.get("phenomen"), "className"),
             "phenomenon_class": phenomenon_class,
             "symbol": _get_symbol(phenomenon_class, datetime.fromisoformat(time)),
             'precipitation_color': get_precipitation_color(precipitation),
@@ -324,8 +324,10 @@ if __name__ == "__main__":
     ###
     asukoht = "valgalinn"
     i = IlmateenistusAPI(asukoht=asukoht)
-    data = i.get_forecast()
-    # print(json.dumps(data, ensure_ascii=False, indent=2)[:2000])
+    data = i.get_forecast(
+        # raw=True
+    )
+    print(json.dumps(data, ensure_ascii=False, indent=2)[:4000])
     # print("Ennustused 6h, 12h, 24h:")
     # for h in (6, 12, 24):
     #     print(h, "h ->", get_forecast_at(data, h))

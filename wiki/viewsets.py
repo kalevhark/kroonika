@@ -64,7 +64,7 @@ class IsikFilter(filters.FilterSet):
     erilised = django_filters.CharFilter(method='filter_erilised')
 
     def get_erilised(
-        # self, 
+        self, 
     )-> set:
         """
         Tagastab loendi isikute id-dest, 
