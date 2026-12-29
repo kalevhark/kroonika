@@ -35,7 +35,7 @@ def get_payload_from_url(
             last_exc = exc
             if attempt == retries - 1:
                 raise RuntimeError(
-                    f"meteogram request failed after {retries} attempts: {exc}"
+                    f"meteogram request failed after {retries} attempts: {resp}"
                 ) from exc
             time.sleep(backoff ** attempt)
     else:                                              # pragma: no cover
