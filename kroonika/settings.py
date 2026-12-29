@@ -462,7 +462,7 @@ CRISPY_ALLOWED_TEMPLATE_PACKS = ("bootstrap4",)
 CRISPY_TEMPLATE_PACK = "bootstrap4"
 
 # Redis server in use?
-REDIS_INUSE = False
+REDIS_INUSE = config['redis'].getboolean('REDIS_INUSE', fallback=False)
 REDIS_HOST = config['redis'].get('HOST', fallback='localhost')
 
 INLINEEDIT_ADAPTORS = {
