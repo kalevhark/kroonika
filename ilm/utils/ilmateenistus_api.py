@@ -170,7 +170,7 @@ class IlmateenistusAPI():
     def get_forecast(
         self,
         *,
-        lang: str = "et",
+        # lang: str = "et",
         raw: bool = False,
         verbose: bool = False
     ) -> dict[str, Any]:
@@ -180,7 +180,6 @@ class IlmateenistusAPI():
         Parameters
         ----------
         lat, lon      : WGS84 coordinates (e.g. 57.7776, 26.0319 for Valga).
-        lang          : 'et' or 'en' (affects phenomenon texts).
         raw           : if True, return the parsed upstream payload untouched.
 
         Returns
@@ -218,7 +217,7 @@ class IlmateenistusAPI():
                 print("forecast from cache")
         else:
             params: dict[str, Any] = {
-                "lang": lang,
+                # "lang": lang,
                 "coordinates": f"{_num(self.lat):.5f};{_num(self.lon):.5f}"
             }
             

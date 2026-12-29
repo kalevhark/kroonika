@@ -53,7 +53,7 @@ class IlmViewTests(TestCase):
        self.assertEqual(response.status_code, 200)
 
     def test_ilm_forecasts_with_asukoht_view(self):
-        for asukoht in utils.ASUKOHAD.keys():
+        for asukoht in const.ASUKOHAD.keys():
             response = self.client.get(reverse('ilm:forecasts_with_asukoht', kwargs={'asukoht': asukoht}))
             self.assertEqual(response.status_code, 200)
 

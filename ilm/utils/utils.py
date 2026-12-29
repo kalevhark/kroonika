@@ -894,7 +894,11 @@ class Ilmateenistus():
                     if veebiandmed and veebiandmed['airtemperature'] != None:
                         i = Ilm(**veebiandmed)
                         i.save()
-                        print('Salvestan andmebaasi:', algus, veebiandmed['airtemperature'])
+                        print(
+                            'Salvestan andmebaasi:', 
+                            algus.replace(minute=0, second=0, microsecond=0), 
+                            veebiandmed['airtemperature']
+                        )
                     # allikas = 'W:'
                 if veebiandmed:
                     if veebiandmed['airtemperature'] != None:
