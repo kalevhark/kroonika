@@ -2,12 +2,13 @@
 Ilmateenistus (Riigi Ilmateenistus / Estonian Weather Service) meteogram client.
 
 Endpoint used by ilmateenistus.ee location forecast page:
-    https://publicapi.envir.ee/v1/modelForecast/meteogram
+    old: https://publicapi.envir.ee/v1/modelForecast/meteogram
+    new: https://ilmmicroservice.envir.ee/api/forecasts/modelForecastByLocation
         ?lang=et&coordinates=<lat>;<lon>
 
 The endpoint answers with the hourly ECMWF-based point forecast. 
 Normalised into one plain-JSON structure.
-Browse: https://ilmmicroservice.envir.ee/api/forecasts/modelForecastByLocation?coordinates=57.77781%3B26.0473
+Browse Valga (new): https://ilmmicroservice.envir.ee/api/forecasts/modelForecastByLocation?coordinates=57.77781%3B26.0473
 """
 
 from __future__ import annotations
@@ -50,7 +51,8 @@ from ilm.helpers import (
     _iter_times, _attr, _dig, _num
 )
 
-METEOGRAM_URL = "https://publicapi.envir.ee/v1/modelForecast/meteogram"
+# METEOGRAM_URL = "https://publicapi.envir.ee/v1/modelForecast/meteogram"
+METEOGRAM_URL = "https://ilmmicroservice.envir.ee/api/forecasts/modelForecastByLocation"
 OBSERVATION_DATA_HOURLY_URL = "https://publicapi.envir.ee/v1/combinedWeatherData/observationDataHourly"
 OBSERVATION_TEMPERATURE_EXTREMUMS_URL = "https://publicapi.envir.ee/v1/temperature/observationTemperatureExtremums" # temp min max
 
@@ -325,7 +327,7 @@ if __name__ == "__main__":
     asukoht = "valgalinn"
     i = IlmateenistusAPI(asukoht=asukoht)
     data = i.get_forecast(
-        # raw=True
+        raw=True
     )
     print(json.dumps(data, ensure_ascii=False, indent=2)[:4000])
     # print("Ennustused 6h, 12h, 24h:")
