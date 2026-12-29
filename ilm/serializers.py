@@ -16,10 +16,10 @@ class IlmChartSerializer(serializers.BaseSerializer):
 
     line_fields = ("airtemperature", "airpressure", "precipitations")
 
-    def to_representation(self, chart_data):
-        # Last 24h data
-        observations = chart_data['observations']
-
+    def _normalise_last24h_data(
+        self,
+        observations: dict
+    ) -> dict:
         data = {'last24h_ilmateenistus_' + field: [] for field in self.line_fields}
         data["last24h_ilmateenistus_wind"] = []
         # data["last24h_ilmateenistus_symbol"] = []
@@ -50,11 +50,13 @@ class IlmChartSerializer(serializers.BaseSerializer):
             #         obs.phenomenon, 
             #         obs.timestamp]
             #     )
-        
-        forecasts = chart_data['forecasts']
-        ilmateenistus_forecast = forecasts['ilmateenistus']
-        yrno_forecast = forecasts['yrno']
+        return data
 
+    def _normalise_next48h_data(
+        self,
+        forecasts: dict
+    ) -> dict:
+        data = {}
         data["next48h_ilmateenistus_airtemperature"] = []
         data["next48h_ilmateenistus_airpressure"] = []
         data["next48h_ilmateenistus_precipitations"] = []
@@ -76,33 +78,10 @@ class IlmChartSerializer(serializers.BaseSerializer):
             )
             iso_datetime = forecast_hour_data['ilmateenistus']['time']
             timestamp_ms = int(datetime.fromisoformat(iso_datetime).timestamp() * 1000)
-            # times = (
-            #     ilmateenistus_forecast_hour_data['time'],
-            #     yrno_forecast_hour_data['time']
-            # )
-            # airtempertures = (
-            #     ilmateenistus_forecast_hour_data['airtemperature'],
-            #     yrno_forecast_hour_data['airtemperature']
-            # )
-            # airpressures = (
-            #     ilmateenistus_forecast_hour_data['airpressure'],
-            #     yrno_forecast_hour_data['airpressure']
-            # )
-            # precipitations = (
-            #     ilmateenistus_forecast_hour_data['precipitations'],
-            #     yrno_forecast_hour_data['precipitations']
-            # )
-            # winds = (
-            #     [ilmateenistus_forecast_hour_data['windSpeed'], ilmateenistus_forecast_hour_data['windDirection']],
-            #     [yrno_forecast_hour_data['windSpeed'], yrno_forecast_hour_data['windDirection']],
-            # )
-            # symbols = (
-            #     ilmateenistus_forecast_hour_data['symbol'],
-            #     yrno_forecast_hour_data['symbol']
-            # )
-            # print(times, airtempertures, airpressures, precipitations, winds, symbols)
 
             for source in ['ilmateenistus', 'yrno']:
+                if forecasts[source].get("error") is not None:
+                    continue
                 forecast_hour = get_forecast_at(
                     meteogram = forecasts[source],
                     hours_ahead = n
@@ -123,6 +102,21 @@ class IlmChartSerializer(serializers.BaseSerializer):
                         windspeed_value,
                         winddirection_value
                     ])
+        return data
+    
+    def to_representation(self, chart_data):
+
+        # Last 24h data
+        observations = chart_data['observations']
+        data_last24h = self._normalise_last24h_data(observations)
+        
+        # Next 48h data
+        forecasts = chart_data['forecasts']
+        data_next48h = self._normalise_next48h_data(forecasts)
+
+        data = {}
+        data.update(data_last24h)
+        data.update(data_next48h)
 
         return data
 

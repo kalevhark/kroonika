@@ -877,15 +877,15 @@ if __name__ == '__main__':
     # logging.info(f"Viimase 72 tunni andmete kontroll ja uuendamine lõpetatud")
 
     # Tabelid mahukate arvutuste jaoks
-    utils.update_maxmin_rolling(path)
-    logging.info(f"Mahukate arvutuste tabelid uuendatud")
+    # utils.update_maxmin_rolling(path)
+    # logging.info(f"Mahukate arvutuste tabelid uuendatud")
     # Ilmaennustuste logi
     utils.update_forecast_logs(path, verbose)
     logging.info(f"Ilmaennustuste logid uuendatud")
 
     # Viimase täistunnimõõtmise logimine faili
-    utils.make_observations_log(path) # uus variant
-    logging.info(f"Viimase täistunnimõõtmise logimine faili lõpetatud")
+    # utils.make_observations_log(path) # uus variant
+    # logging.info(f"Viimase täistunnimõõtmise logimine faili lõpetatud")
     # Moodustame uue ilmaennustuste kvaliteedi arvutuste faili
     # update_forecast_log_analyze()
     logging.info(f"Ilmaennustuste kvaliteedi arvutuste faili moodustamine lõpetatud")

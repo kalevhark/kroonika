@@ -21,6 +21,7 @@ from pathlib import Path
 import sys
 import time
 from typing import Any, Iterable
+import xml.etree.ElementTree as ET
 
 import django
 from django.conf import settings
@@ -48,11 +49,13 @@ from ilm.helpers import (
     get_dayornight, 
     get_precipitation_color, 
     get_forecast_at,
+    ilman2htus_yrnosymboliks,
     _iter_times, _attr, _dig, _num
 )
 
 # METEOGRAM_URL = "https://publicapi.envir.ee/v1/modelForecast/meteogram"
 METEOGRAM_URL = "https://ilmmicroservice.envir.ee/api/forecasts/modelForecastByLocation"
+OBSERVATION_DATA_LAST = "https://www.ilmateenistus.ee/ilma_andmed/xml/observations.php"
 OBSERVATION_DATA_HOURLY_URL = "https://publicapi.envir.ee/v1/combinedWeatherData/observationDataHourly"
 OBSERVATION_TEMPERATURE_EXTREMUMS_URL = "https://publicapi.envir.ee/v1/temperature/observationTemperatureExtremums" # temp min max
 
@@ -167,6 +170,51 @@ class IlmateenistusAPI():
         self.altitude = self.asukoht['altitude']
         self.jaam = jaam
 
+    def get_observation_now(
+        self,
+        jaam: str = 'Valga'
+    ) -> dict:
+        url = OBSERVATION_DATA_LAST
+        params = {}
+        try:
+            resp = get_payload_from_url(
+                url = url,
+                params = params,
+                headers = DEFAULT_HEADERS,
+            )
+        except RuntimeError as err:
+            return  {
+                "error": err,
+            }
+        try:
+            root = ET.fromstring(resp.text)
+        except:
+            # Kontrollime kas vaatlusandmed ikkagi olemas
+            observation_exists = resp.text.find('<observations')
+            if observation_exists > 0:
+                root = ET.fromstring(resp.text[observation_exists:])
+            else:
+                return None
+        # Leiame xmlist Valga andmed
+        station = root.findall("./station/[name='" + jaam + "']")
+        i = dict()
+        i['timestamp'] = int(root.attrib['timestamp']) * 1000
+
+        for el in station:
+            for it in el:
+                data = it.text
+                # Kui ei ole tekstiväli, siis teisendame float tüübiks
+                if it.tag not in [
+                    'name',
+                    'station',
+                    'phenomenon',
+                    'phenomenon_observer'
+                ]:
+                    data = _num(data)
+                i[it.tag] = data
+        i['symbol'] = ilman2htus_yrnosymboliks(i['phenomenon'], i['timestamp'])
+        return i
+
     def get_forecast(
         self,
         *,
@@ -221,11 +269,17 @@ class IlmateenistusAPI():
                 "coordinates": f"{_num(self.lat):.5f};{_num(self.lon):.5f}"
             }
             
-            resp = get_payload_from_url(
-                url = url,
-                params = params,
-                headers = DEFAULT_HEADERS,
-            )
+            try:
+                resp = get_payload_from_url(
+                    url = url,
+                    params = params,
+                    headers = DEFAULT_HEADERS,
+                )
+            except RuntimeError as err:
+                return  {
+                    "error": err,
+                }
+            
             payload = _parse_payload(resp)
 
             if settings.REDIS_INUSE: # salvestame andmed
@@ -253,7 +307,6 @@ class IlmateenistusAPI():
             "forecast": _normalise(payload),
         }
 
-    # 
     def get_observation_at(
         self,
         utc_datetime: datetime, # peab olema UTC
@@ -325,16 +378,18 @@ if __name__ == "__main__":
     ###
     asukoht = "valgalinn"
     i = IlmateenistusAPI(asukoht=asukoht)
-    data = i.get_forecast(
-        raw=True
-    )
-    print(json.dumps(data, ensure_ascii=False, indent=2)[:4000])
+    # data = i.get_forecast(
+    #     raw=True
+    # )
+    # print(json.dumps(data, ensure_ascii=False, indent=2)[:4000])
     # print("Ennustused 6h, 12h, 24h:")
     # for h in (6, 12, 24):
     #     print(h, "h ->", get_forecast_at(data, h))
-    i.get_observation_at(
-        datetime(2026, 12, 28, 12),
-        verbose=True
-    )
+    # i.get_observation_at(
+    #     datetime(2026, 12, 28, 12),
+    #     verbose=True
+    # )
+    data = i.get_observation_now()
+    print(data)
     ###
     logger.info('Done.')

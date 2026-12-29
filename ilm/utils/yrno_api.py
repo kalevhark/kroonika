@@ -205,11 +205,16 @@ class YrnoAPI():
                 'lon': self.lon,
                 'altitude': self.altitude
             }
-            resp = get_payload_from_url(
-                url = url,
-                params = params,
-                headers = DEFAULT_HEADERS,
-            )
+            try:
+                resp = get_payload_from_url(
+                    url = url,
+                    params = params,
+                    headers = DEFAULT_HEADERS,
+                )
+            except RuntimeError as err:
+                return  {
+                    "error": err,
+                }
             payload = _parse_payload(resp)
             if settings.REDIS_INUSE: # salvestame andmed
                 redis_client.set(
