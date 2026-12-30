@@ -218,6 +218,7 @@ class IlmateenistusAPI():
     def get_forecast(
         self,
         *,
+        # asukoht: str = 'valgalinn',
         # lang: str = "et",
         raw: bool = False,
         verbose: bool = False
