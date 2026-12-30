@@ -54,7 +54,8 @@ from ilm.helpers import (
 )
 
 # METEOGRAM_URL = "https://publicapi.envir.ee/v1/modelForecast/meteogram"
-METEOGRAM_URL = "https://ilmmicroservice.envir.ee/api/forecasts/modelForecastByLocation"
+# METEOGRAM_URL = "https://ilmmicroservice.envir.ee/api/forecasts/modelForecastByLocation"
+METEOGRAM_URL = "https://www.ilmateenistus.ee/wp-content/themes/ilm2020/meteogram.php/"
 OBSERVATION_DATA_LAST = "https://www.ilmateenistus.ee/ilma_andmed/xml/observations.php"
 OBSERVATION_DATA_HOURLY_URL = "https://publicapi.envir.ee/v1/combinedWeatherData/observationDataHourly"
 OBSERVATION_TEMPERATURE_EXTREMUMS_URL = "https://publicapi.envir.ee/v1/temperature/observationTemperatureExtremums" # temp min max
