@@ -180,6 +180,10 @@ class IlmAPI():
         timestamp_ms: int = 1593687600 * 1000, # timestamp ms
         verbose: bool = False
     ) -> None:
+        """
+        tee ilmaennustuste kvaliteedi kontrolliks vaatluste väljavõte
+        NB! timestamp sekundites
+        """
         # observations = get_observations(datetime.fromtimestamp(1593687600), path) # alates datetime.datetime(2020, 7, 2, 14, 0)
         datetime_utc = datetime.fromtimestamp(timestamp_ms / 1000).astimezone(UTC)
         observations = Ilm.objects.filter(
@@ -198,7 +202,10 @@ class IlmAPI():
         self,
         verbose: bool = False
     ) -> None:
-        """Küsi ilmaennustuste andmed 6, 12, 24h kohta ja lisa forecast_*h.log failidesse"""
+        """
+        Küsi ilmaennustuste andmed 6, 12, 24h kohta ja lisa forecast_*h.log failidesse
+        NB! timestamp sekundites
+        """
         forecasts_data = {}
         forecasts_data['ilmateenistus'] = self.i_api.get_forecast()
         forecasts_data['yrno'] = self.y_api.get_forecast()
@@ -208,7 +215,7 @@ class IlmAPI():
                 hour_forecast_data = get_forecast_at(forecasts_data[source], h) 
                 # print(h, "h ->", get_forecast_at(forecasts_data[source], h))
                 csv_data[f"{source}_{h}h_time"] = str(int(
-                    datetime.fromisoformat(hour_forecast_data['time']).timestamp() * 1000
+                    datetime.fromisoformat(hour_forecast_data['time']).timestamp()
                 ))
                 csv_data[f"{source}_{h}h_airtemperature"] = str(hour_forecast_data['airtemperature'])
                 csv_data[f"{source}_{h}h_precipitations"] = str(hour_forecast_data['precipitations'])
@@ -234,6 +241,7 @@ if __name__ == "__main__":
     ilm_api = IlmAPI()
     # ilm_api.update_lasthours(verbose=True)
     # ilm_api.get_lastobservations_data()
+    ilm_api.update_forecast_logs(verbose=True)
     ilm_api.make_observations_log(verbose=True)
     ###
     logger.info('Done.')
