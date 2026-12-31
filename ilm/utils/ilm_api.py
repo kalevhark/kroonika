@@ -31,8 +31,9 @@ if __name__ == "__main__":
         filename=settings.LOGGING['handlers']['file']['filename'],
         format=settings.LOGGING['formatters']['verbose']['format'],
     )
-
-
+else:
+    BASE_DIR = settings.BASE_DIR
+    
 from ilm.const import (
     ASUKOHAD, UTC, EST_TZ
 )
