@@ -25,21 +25,23 @@ class IlmChartSerializer(serializers.BaseSerializer):
         # data["last24h_ilmateenistus_symbol"] = []
 
         for obs in observations:
-            timestamp_ms = int(obs.timestamp.timestamp() * 1000)
+            print(obs['timestamp'])
+            timestamp_ms = obs['timestamp'].timestamp() * 1000
 
             for field in self.line_fields:
-                value = getattr(obs, field)
+                # value = getattr(obs, field)
+                value = obs[field]
                 data['last24h_ilmateenistus_' + field].append([
                     timestamp_ms,
                     float(value) if value is not None else None,
                 ])
 
             # Zero is a valid speed or direction; only skip missing values.
-            if obs.windspeed is not None and obs.winddirection is not None:
+            if obs['windspeed'] is not None and obs['winddirection'] is not None:
                 data["last24h_ilmateenistus_wind"].append([
                     timestamp_ms,
-                    float(obs.windspeed),
-                    obs.winddirection,
+                    float(obs['windspeed']),
+                    obs['winddirection'],
                 ])
 
             # Symbols for phenomenon
@@ -64,6 +66,7 @@ class IlmChartSerializer(serializers.BaseSerializer):
         data["next48h_yrno_airtemperature"] = []
         data["next48h_yrno_airpressure"] = []
         data["next48h_yrno_precipitations"] = []
+        data["next48h_yrno_precipitations_max"] = []
         data["next48h_yrno_wind"] = []
 
         for n in range(0, 48):
@@ -90,6 +93,20 @@ class IlmChartSerializer(serializers.BaseSerializer):
                 for field in self.line_fields:
                     value = forecast_hour[field]
                     data[f'next48h_{source}_' + field].append([
+                        timestamp_ms,
+                        float(value) if value is not None else None,
+                    ])
+                # precipitations_max for yr.no
+                if source == 'yrno':
+                    if forecast_hour['precipitations'] is None: 
+                        value = forecast_hour['precipitations_max']
+                    else:
+                        value = round(
+                            forecast_hour['precipitations_max'] - 
+                            forecast_hour['precipitations'],
+                            1
+                        )
+                    data[f'next48h_{source}_precipitations_max'].append([
                         timestamp_ms,
                         float(value) if value is not None else None,
                     ])

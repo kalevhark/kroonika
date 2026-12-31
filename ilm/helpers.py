@@ -22,15 +22,13 @@ def get_payload_from_url(
     last_exc: Exception | None = None
     for attempt in range(retries):
         try:
-            resp = requests.get(
+            resp = sess.get(
                 url, 
                 params=params,
                 headers=headers, 
                 timeout=timeout
             )
-            # resp.raise_for_status()
-            print(resp)
-            # payload = _parse_payload(resp)
+            resp.raise_for_status()
             return resp
         except Exception as exc:                       # noqa: BLE001
             last_exc = exc

@@ -119,7 +119,8 @@ class IlmAPI():
                 continue
             else:
                 observation_apist = self.i_api.get_observation_at(observation_time, verbose=False)
-                self.insert_observation(observation_apist)
+                if observation_apist.get('airtemperature') is not None:
+                    self.insert_observation(observation_apist)
             time.sleep(0.5)
 
     # def mitutundi(
@@ -143,8 +144,10 @@ class IlmAPI():
         utc_date = datetime.now(UTC)
         start_date = utc_date - timedelta(hours=(hours+1))
         ilm_last_hours = (
-            Ilm.objects.filter(station=station, timestamp__range=(start_date, utc_date))
-                .distinct("timestamp") # Kui andmebaasi on tekkinud korduvad kirjed
+            Ilm.objects.filter(
+                station=station, 
+                timestamp__range=(start_date, utc_date)
+            ).distinct("timestamp") # Kui andmebaasi on tekkinud korduvad kirjed
         )
         # Graafiku nullpunktist tundide arv
         mitutundi = lambda algus, l6pp : (l6pp-algus).days * 24 + (l6pp-algus).seconds/3600

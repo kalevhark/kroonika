@@ -2,9 +2,10 @@
 Ilmateenistus (Riigi Ilmateenistus / Estonian Weather Service) meteogram client.
 
 Endpoint used by ilmateenistus.ee location forecast page:
-    old: https://publicapi.envir.ee/v1/modelForecast/meteogram
+    old: https://www.ilmateenistus.ee/wp-content/themes/ilm2020/meteogram.php/
     new: https://ilmmicroservice.envir.ee/api/forecasts/modelForecastByLocation
         ?lang=et&coordinates=<lat>;<lon>
+    NB! only old working from aws server
 
 The endpoint answers with the hourly ECMWF-based point forecast. 
 Normalised into one plain-JSON structure.
@@ -199,7 +200,8 @@ class IlmateenistusAPI():
         # Leiame xmlist Valga andmed
         station = root.findall("./station/[name='" + jaam + "']")
         i = dict()
-        i['timestamp'] = int(root.attrib['timestamp']) * 1000
+        ts = int(root.attrib['timestamp'])
+        i['timestamp'] = datetime.fromtimestamp(ts).astimezone(UTC)
 
         for el in station:
             for it in el:

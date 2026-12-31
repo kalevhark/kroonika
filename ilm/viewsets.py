@@ -47,11 +47,14 @@ class IlmViewSet(viewsets.ModelViewSet):
 
     @action(detail=False)
     def chart(self, request):
+        ilmateenistus = ilmateenistus_api.IlmateenistusAPI()
+        yrno = yrno_api.YrnoAPI()
+
         station = get_object_or_404(Jaam, pk=1)
         now = timezone.now()
         start = now - timedelta(hours=24)
     
-        observations = (
+        observations_qs = (
             Ilm.objects.filter(
                 station=station,
                 timestamp__gt=start,
@@ -60,10 +63,12 @@ class IlmViewSet(viewsets.ModelViewSet):
             .only("timestamp", *IlmChartSerializer.line_fields,
                     "windspeed", "winddirection", "phenomenon")
             .order_by("timestamp", "pk")
-        )
-
-        ilmateenistus = ilmateenistus_api.IlmateenistusAPI()
-        yrno = yrno_api.YrnoAPI()
+        ).values()
+        observations = [obs for obs in observations_qs]
+        
+        # Lisame viimased ilmaandmed
+        observations_now = ilmateenistus.get_observation_now()
+        observations.append(observations_now)
 
         forecasts = {
             'ilmateenistus': ilmateenistus.get_forecast(),

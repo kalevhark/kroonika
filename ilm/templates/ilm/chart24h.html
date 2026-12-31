@@ -36,38 +36,43 @@
   </button>
 
   <script>
-    let forecastYrno = false;
+    let showForecastYrno = false;
 
     document.getElementById('forecast-selector-button').addEventListener('click', e => {
-      let idsYrnoSeries = ['next48h_yrno_wind', 'next48h_yrno_precipitations']
-      let idsIlmateenistusSeries = ['next48h_ilmateenistus_wind', 'next48h_ilmateenistus_precipitations']
-      idsIlmateenistusSeries.forEach(
-          (element) => {
-            const serie = chart.get(element);
-            if (serie) {
-              serie.setVisible(!serie.visible);
-            }
+      let seriesNextPrecipitationsWind = [
+        'next48h_yrno_wind', 'next48h_yrno_precipitations', 'next48h_yrno_precipitations_max',
+        'next48h_ilmateenistus_wind', 'next48h_ilmateenistus_precipitations'
+      ]
+      seriesNextPrecipitationsWind.forEach(
+        (element) => {
+          const serie = chart.get(element);
+          if (serie) {
+            serie.setVisible(!serie.visible);
           }
-        );
-        idsYrnoSeries.forEach(
-          (element) => {
-            const serie = chart.get(element);
-            if (serie) {
-              serie.setVisible(!serie.visible);
-            }
-          }
-        );
-      if (!forecastYrno) {
+        }
+      );
+      if (!showForecastYrno) {
         // show wind and precipitations only for yr.no
         e.target.innerHTML = 'Sademete- ja tuuleprognoos: ilmateenistus.ee';
       } else {
         // show wind and precipitations only for ilmateenistus.ee
         e.target.innerHTML = 'Sademete- ja tuuleprognoos: yr.no';
       }
-      forecastYrno = !forecastYrno;
+      showForecastYrno = !showForecastYrno;
     });
 
     const container = document.getElementById("ilm-chart");
+
+    Highcharts.setOptions(
+      {
+        time: { timezone: "Europe/Tallinn" },
+        chart: {
+          style: {
+            fontFamily: 'Raleway'
+          }
+        }
+      }
+    );
 
     chart = Highcharts.chart(container, {
       title: { text: "Ilmavaatlused - viimased 24 tundi" },
@@ -99,8 +104,13 @@
       yAxis: [
         { title: { text: "Õhutemperatuur (°C)" } },
         { title: { text: "Õhurõhk (hPa)" }, opposite: true },
-        { title: { text: "Sademed (mm)" }, opposite: true, min: 0 }
+        { title: { text: "Sademed (mm)" }, opposite: true, min: 0, max: 10 }
       ],
+      tooltip: {
+        crosshairs: true,
+        shared: true,
+        headerFormat: '{point.key:%d.%m %H:%M}<br>',
+      },
       series: [
           { 
             id: "last24h_ilmateenistus_airtemperature", 
@@ -294,6 +304,7 @@
           tooltip: { valueSuffix: " mm" }, 
           data: [],
           type: 'column',
+          index: 2,
           color: '#68CFE8',
           groupPadding: 0,
           pointPadding: 0,
@@ -308,6 +319,39 @@
           showInLegend: false,
           visible: false
         },
+        {
+          id: 'next48h_yrno_precipitations_max',
+          name: 'Sademed (yr.no prognoos max)',
+          type: 'column',
+          dataLabels: {
+            enabled: true,
+            style: {
+              fontSize: '8px',
+            }
+          },
+          data: [],
+          index: 1,
+          color: {
+            pattern: {
+              path: {
+                d: 'M 0 0 L 5 5 M 4.5 -0.5 L 5.5 0.5 M -0.5 4.5 L 0.5 5.5',
+              },
+              width: 5,
+              height: 5,
+              color: '#68CFE8',
+            }
+          },
+          yAxis: 2,
+          groupPadding: 0,
+          pointPadding: 0,
+          grouping: false,
+          lineWidth : 2,
+          tooltip: {
+            valueSuffix: ' mm'
+          },
+          showInLegend: false,
+          visible: false
+  	    },
         { 
           id: "next48h_yrno_wind",
           type: "windbarb", 
@@ -341,11 +385,10 @@
             id: 'plotline_observation_now',
             value: now,
             label: {
-              text: now,
+              text: Highcharts.dateFormat('%H:%M', now),
               style: {
                 color: 'gray',
                 fontSize: "10px",
-                format: {value: "%d.%m"}
               }
             },
             color: 'gray',
@@ -357,6 +400,28 @@
             console.log(id);
             chart.get(id).setData(points, false);
           }
+          // Näitame prognoositavate sademete hulka ainult kui suurem nullist
+          let seriesPrecipitationsAll = new Array(
+            "last24h_ilmateenistus_precipitations",
+            "next48h_ilmateenistus_precipitations",
+            "next48h_yrno_precipitations",
+            "next48h_yrno_precipitations_max",
+          );
+          seriesPrecipitationsAll.forEach(
+            (element) => {
+              const serie = chart.get(element);
+              serie.update({
+                dataLabels: {
+                  formatter: function () {
+                    if (this.y > 0) {
+                      return this.y;
+                    }
+                  }
+                }
+              });
+            }
+          );
+          // refresh chart
           chart.redraw();
         } catch (error) {
           console.error("Ilmaandmete laadimine ebaõnnestus:", error);

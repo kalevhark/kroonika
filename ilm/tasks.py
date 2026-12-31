@@ -825,67 +825,43 @@ logging.basicConfig(
 #     request.session.save()
 #     request.user = AnonymousUser()
 #     views.get_mixed_ilmateade(request)
-        
+
+from ilm.utils import ilm_api
+ilm = ilm_api.IlmAPI()
+
 if __name__ == '__main__':
-    path = os.path.dirname(sys.argv[0])
-    
-    # käivitamiseks python ilm/tasks.py test
-    try:
-        arg = sys.argv[1]
-    except IndexError:
-        arg = None
-
-    days = 30 # kontrollime viimase kuu andmeid
     verbose = True
-    now = datetime.now()
-
-    if arg and arg == 'test':
-        # uuendame ilmateenistuse prognoosi
-        utils.ilmateenistus_forecast()
-
-        # Kustutame duplikaatread
-        utils.delete_duplicate_observations(path, verbose)
-        
-        # Tabelid mahukate arvutuste jaoks
-        utils.update_lasthours(path, verbose, hours=72)
-        
-        # Tabelid mahukate arvutuste jaoks
-        utils.update_maxmin_rolling(path)
-
-        # Ilmaennustuste logi
-        utils.update_forecast_logs(path, verbose)
-
-        # Viimase täistunnimõõtmise logimine faili
-        utils.make_observations_log(path) # uus variant
-
-        # Moodustame uue ilmaennustuste kvaliteedi arvutuste faili
-        # update_forecast_log_analyze()
-
-    # cache_frontpage()
-
     logging.info(f"Alustame ilmaennustuste logi ja kvaliteedi arvutustega.")
+    
     # Kustutame duplikaatread
     # rows_deleted = utils.delete_duplicate_observations(path, verbose)
     # logging.info(f"Duplikaatide kustutamine lõpetatud, kustutatud kirjeid: {rows_deleted}")
+    
     # Täiendame puudulikke kirjeid
     # rows_updated = utils.update_uncomplete_observations(path, days=days, verbose=verbose)
     # logging.info(f"Uuendatud puudulikke kirjeid: {rows_updated}")
     # TODO: probleem järgmisel real
     # rows_missing = utils.update_missing_observations(path, days=days, verbose=verbose)
     # logging.info(f"Uuendatud puuduvaid kirjeid: {rows_missing}")
+
+    hours = 72
     # utils.update_lasthours(path, verbose, hours=72)
-    # logging.info(f"Viimase 72 tunni andmete kontroll ja uuendamine lõpetatud")
+    ilm.update_lasthours(
+        verbose=verbose,
+        hours=hours
+    )
+    logging.info(f"Viimase {hours} tunni andmete kontroll ja uuendamine lõpetatud")
 
     # Tabelid mahukate arvutuste jaoks
     # utils.update_maxmin_rolling(path)
     # logging.info(f"Mahukate arvutuste tabelid uuendatud")
+    
     # Ilmaennustuste logi
-    utils.update_forecast_logs(path, verbose)
+    utils.update_forecast_logs(verbose)
     logging.info(f"Ilmaennustuste logid uuendatud")
 
     # Viimase täistunnimõõtmise logimine faili
     # utils.make_observations_log(path) # uus variant
     # logging.info(f"Viimase täistunnimõõtmise logimine faili lõpetatud")
-    # Moodustame uue ilmaennustuste kvaliteedi arvutuste faili
-    # update_forecast_log_analyze()
+    
     logging.info(f"Ilmaennustuste kvaliteedi arvutuste faili moodustamine lõpetatud")
