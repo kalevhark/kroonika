@@ -36,6 +36,7 @@ if __name__ == "__main__":
 from ilm.const import (
     ASUKOHAD, UTC, EST_TZ
 )
+from ilm.helpers import get_forecast_at
 from ilm.utils.ilmateenistus_api import IlmateenistusAPI
 from ilm.utils.yrno_api import YrnoAPI
 from ilm.models import Ilm, Jaam
@@ -174,12 +175,46 @@ class IlmAPI():
             print(andmed)
         return andmed
 
+    def update_forecast_logs(
+        self,
+        verbose: bool = False
+    ) -> None:
+        """Küsi ilmaennustuste andmed 6, 12, 24h kohta ja lisa forecast_*h.log failidesse"""
+        forecasts_data = {}
+        forecasts_data['ilmateenistus'] = self.i_api.get_forecast()
+        forecasts_data['yrno'] = self.y_api.get_forecast()
+        for h in (6, 12, 24):
+            csv_data = {}
+            for source in ['ilmateenistus', 'yrno']:
+                hour_forecast_data = get_forecast_at(forecasts_data[source], h) 
+                # print(h, "h ->", get_forecast_at(forecasts_data[source], h))
+                csv_data[f"{source}_{h}h_time"] = str(int(
+                    datetime.fromisoformat(hour_forecast_data['time']).timestamp() * 1000
+                ))
+                csv_data[f"{source}_{h}h_airtemperature"] = str(hour_forecast_data['airtemperature'])
+                csv_data[f"{source}_{h}h_precipitations"] = str(hour_forecast_data['precipitations'])
+            csv_string = ';'.join(
+                [
+                    csv_data[f'ilmateenistus_{h}h_time'],
+                    csv_data[f'ilmateenistus_{h}h_airtemperature'],
+                    csv_data[f'ilmateenistus_{h}h_precipitations'],
+                    '-', '-', # ühilduvuseks vana formaadiga
+                    csv_data[f'yrno_{h}h_airtemperature'],
+                    csv_data[f'yrno_{h}h_precipitations'],
+                ]
+            )
+            with open(BASE_DIR / 'logs' / f'forecast_{h}h.log', 'a') as f:
+                f.write(csv_string + '\n')
+                
+
+        
 
 if __name__ == "__main__":
     logger.info('Started')
     ###
     ilm_api = IlmAPI()
-    ilm_api.update_lasthours(verbose=True)
+    # ilm_api.update_lasthours(verbose=True)
     # ilm_api.get_lastobservations_data()
+    ilm_api.update_forecast_logs(verbose=True)
     ###
     logger.info('Done.')

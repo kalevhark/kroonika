@@ -856,8 +856,10 @@ if __name__ == '__main__':
     # utils.update_maxmin_rolling(path)
     # logging.info(f"Mahukate arvutuste tabelid uuendatud")
     
-    # Ilmaennustuste logi
-    utils.update_forecast_logs(verbose)
+    # Ilmaennustuste logi täiendamine
+    ilm.update_forecast_logs(
+        verbose=verbose
+    )
     logging.info(f"Ilmaennustuste logid uuendatud")
 
     # Viimase täistunnimõõtmise logimine faili

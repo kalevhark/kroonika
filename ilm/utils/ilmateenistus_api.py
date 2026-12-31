@@ -137,18 +137,18 @@ def _iso(
         return None
     s = str(ts).strip().replace("Z", "+00:00")
     for parser in (
-        # lambda v: datetime.fromisoformat(v),
+        lambda v: datetime.fromisoformat(v),
         # lambda v: datetime.strptime(v, "%Y-%m-%d %H:%M:%S"),
-        lambda v: datetime.strptime(v, "%Y-%m-%dT%H:%M:%S"),
+        # lambda v: datetime.strptime(v, "%Y-%m-%dT%H:%M:%S"),
         # lambda v: datetime.fromtimestamp(int(v), tz=timezone.utc),
     ):
         try:
             dt = parser(s)
         except (ValueError, TypeError, OverflowError):
             continue
-        if dt.tzinfo is None: # endpoint returns local Estonian time
-            dt_loc = dt.replace(tzinfo=EST_TZ)
-        return dt_loc.astimezone(UTC).isoformat(timespec="seconds")
+        # if dt.tzinfo is None: # endpoint returns local Estonian time
+        #     dt_loc = dt.replace(tzinfo=EST_TZ)
+        return dt.astimezone(UTC).isoformat(timespec="seconds")
     return str(ts)
 
 
@@ -382,18 +382,18 @@ if __name__ == "__main__":
     ###
     asukoht = "valgalinn"
     i = IlmateenistusAPI(asukoht=asukoht)
-    # data = i.get_forecast(
-    #     raw=True
-    # )
+    data = i.get_forecast(
+        # raw=True
+    )
     # print(json.dumps(data, ensure_ascii=False, indent=2)[:4000])
-    # print("Ennustused 6h, 12h, 24h:")
-    # for h in (6, 12, 24):
-    #     print(h, "h ->", get_forecast_at(data, h))
+    print("Ennustused 6h, 12h, 24h:")
+    for h in (6, 12, 24):
+        print(h, "h ->", get_forecast_at(data, h))
     # i.get_observation_at(
     #     datetime(2026, 12, 28, 12),
     #     verbose=True
     # )
-    data = i.get_observation_now()
-    print(data)
+    # data = i.get_observation_now()
+    # print(data)
     ###
     logger.info('Done.')
