@@ -863,7 +863,9 @@ if __name__ == '__main__':
     logging.info(f"Ilmaennustuste logid uuendatud")
 
     # Viimase täistunnimõõtmise logimine faili
-    # utils.make_observations_log(path) # uus variant
-    # logging.info(f"Viimase täistunnimõõtmise logimine faili lõpetatud")
+    ilm.make_observations_log(
+        verbose=verbose
+    ) # uus variant
+    logging.info(f"Viimase täistunnimõõtmise logimine faili lõpetatud")
     
     logging.info(f"Ilmaennustuste kvaliteedi arvutuste faili moodustamine lõpetatud")

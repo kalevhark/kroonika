@@ -175,6 +175,25 @@ class IlmAPI():
             print(andmed)
         return andmed
 
+    def make_observations_log(
+        self,
+        timestamp_ms: int = 1593687600 * 1000, # timestamp ms
+        verbose: bool = False
+    ) -> None:
+        # observations = get_observations(datetime.fromtimestamp(1593687600), path) # alates datetime.datetime(2020, 7, 2, 14, 0)
+        datetime_utc = datetime.fromtimestamp(timestamp_ms / 1000).astimezone(UTC)
+        observations = Ilm.objects.filter(
+            timestamp__gt=datetime_utc
+        )
+        if observations:
+            with open(BASE_DIR / 'logs' / 'observations.log', 'w') as f:
+                for observation in observations:
+                    time = str(int(observation.timestamp.timestamp()))
+                    temp = str(observation.airtemperature)
+                    prec = str(observation.precipitations)
+                    line = ';'.join([time, temp, prec])
+                    f.write(line + '\n')
+    
     def update_forecast_logs(
         self,
         verbose: bool = False
@@ -215,6 +234,6 @@ if __name__ == "__main__":
     ilm_api = IlmAPI()
     # ilm_api.update_lasthours(verbose=True)
     # ilm_api.get_lastobservations_data()
-    ilm_api.update_forecast_logs(verbose=True)
+    ilm_api.make_observations_log(verbose=True)
     ###
     logger.info('Done.')
